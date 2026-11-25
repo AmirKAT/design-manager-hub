@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dmh
+      POSTGRES_PASSWORD: dmh
+      POSTGRES_DB: dmh
+    ports:
+      - "5432:5432"
+    volumes:
+      - dmh-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dmh -d dmh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: dmh
+      MINIO_ROOT_PASSWORD: dmh-local-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - dmh-minio:/data
+
+volumes:
+  dmh-pg:
+  dmh-minio:

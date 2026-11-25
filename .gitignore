@@ -1,0 +1,6 @@
+/target
+/api/target
+**/*.rs.bk
+.DS_Store
+.env
+.env.local
