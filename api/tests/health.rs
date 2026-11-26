@@ -1,17 +1,30 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use dmh_api::router;
+use dmh_api::{router, AppState};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
 use tower::ServiceExt;
+
+fn test_state(db: PgPool) -> AppState {
+    AppState {
+        db,
+        app_url: "http://localhost:3000".into(),
+        cors_origin: "http://localhost:3000".into(),
+        bootstrap_email: None,
+        resend_api_key: None,
+        email_from: None,
+        http: reqwest::Client::new(),
+    }
+}
 
 #[tokio::test]
 async fn health_is_ok_without_touching_the_database() {
     let db = PgPoolOptions::new()
         .connect_lazy("postgres://dmh:dmh@127.0.0.1:1/unused")
         .unwrap();
-    let app = router(db, "http://localhost:3000").unwrap();
+    let app = router(test_state(db)).unwrap();
 
     let response = app
         .oneshot(
@@ -33,7 +46,7 @@ async fn health_is_ok_without_touching_the_database() {
 async fn ready_reports_the_database() {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let db = PgPoolOptions::new().connect(&url).await.unwrap();
-    let app = router(db, "http://localhost:3000").unwrap();
+    let app = router(test_state(db)).unwrap();
 
     let response = app
         .oneshot(
@@ -57,7 +70,7 @@ async fn ready_is_unavailable_when_the_database_rejects_the_pool() {
     let db = PgPoolOptions::new()
         .connect_lazy("postgres://dmh:wrong-password@127.0.0.1:5432/dmh_test")
         .unwrap();
-    let app = router(db, "http://localhost:3000").unwrap();
+    let app = router(test_state(db)).unwrap();
 
     let response = app
         .oneshot(

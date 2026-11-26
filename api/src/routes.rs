@@ -1,35 +1,30 @@
-use axum::extract::State;
-use axum::http::{HeaderValue, Method, StatusCode};
-use axum::routing::get;
-use axum::{Json, Router};
-use serde::Serialize;
-use sqlx::PgPool;
+use axum::extract::DefaultBodyLimit;
+use axum::http::{HeaderValue, Method};
+use axum::routing::{get, post};
+use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
+use crate::auth::{
+    create_invitation, create_session, get_workspace, logout, me, request_magic_link,
+    update_workspace,
+};
 use crate::config::ConfigError;
+use crate::projects::{
+    archive_project, create_project, portfolio, project_overview, restore_project, update_project,
+};
+use crate::records::{
+    create_condition, create_milestone, create_note, create_submission, delete_note,
+    download_document, import_csv, list_activity, list_conditions, list_notes, programme,
+    update_condition, update_milestone, upload_evidence, upload_programme,
+};
+use crate::state::AppState;
 
-#[derive(Clone)]
-pub struct AppState {
-    db: PgPool,
-}
-
-#[derive(Serialize)]
-struct HealthBody<'a> {
-    status: &'a str,
-}
-
-#[derive(Serialize)]
-struct ReadyBody<'a> {
-    status: &'a str,
-    database: &'a str,
-}
-
-pub fn router(db: PgPool, cors_origin: &str) -> Result<Router, ConfigError> {
-    let origin: HeaderValue = cors_origin
+pub fn router(state: AppState) -> Result<Router, ConfigError> {
+    let origin: HeaderValue = state
+        .cors_origin
         .parse()
         .map_err(|_| ConfigError::new("CORS_ORIGIN is not a valid header value"))?;
-
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::exact(origin))
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
@@ -39,32 +34,83 @@ pub fn router(db: PgPool, cors_origin: &str) -> Result<Router, ConfigError> {
     Ok(Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/ready", get(ready))
+        .route("/api/v1/auth/magic-link", post(request_magic_link))
+        .route("/api/v1/auth/session", post(create_session).delete(logout))
+        .route("/api/v1/me", get(me))
+        .route(
+            "/api/v1/workspace",
+            get(get_workspace).patch(update_workspace),
+        )
+        .route("/api/v1/invitations", post(create_invitation))
+        .route("/api/v1/portfolio", get(portfolio))
+        .route("/api/v1/projects", post(create_project))
+        .route(
+            "/api/v1/projects/{id}",
+            get(project_overview).patch(update_project),
+        )
+        .route("/api/v1/projects/{id}/archive", post(archive_project))
+        .route("/api/v1/projects/{id}/restore", post(restore_project))
+        .route(
+            "/api/v1/projects/{id}/programme",
+            get(programme).post(upload_programme),
+        )
+        .route("/api/v1/projects/{id}/milestones", post(create_milestone))
+        .route(
+            "/api/v1/projects/{id}/milestones/{milestone_id}",
+            axum::routing::patch(update_milestone),
+        )
+        .route(
+            "/api/v1/projects/{id}/conditions",
+            get(list_conditions).post(create_condition),
+        )
+        .route(
+            "/api/v1/projects/{id}/conditions/{condition_id}",
+            axum::routing::patch(update_condition),
+        )
+        .route(
+            "/api/v1/projects/{id}/conditions/{condition_id}/submissions",
+            post(create_submission),
+        )
+        .route(
+            "/api/v1/projects/{id}/conditions/{condition_id}/evidence",
+            post(upload_evidence),
+        )
+        .route(
+            "/api/v1/projects/{id}/notes",
+            get(list_notes).post(create_note),
+        )
+        .route(
+            "/api/v1/projects/{id}/notes/{note_id}",
+            axum::routing::delete(delete_note),
+        )
+        .route("/api/v1/projects/{id}/activity", get(list_activity))
+        .route("/api/v1/projects/{id}/imports", post(import_csv))
+        .route("/api/v1/documents/{id}", get(download_document))
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
-        .with_state(AppState { db }))
+        .with_state(state))
 }
 
-async fn health() -> Json<HealthBody<'static>> {
-    Json(HealthBody { status: "ok" })
+async fn health() -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::json!({ "status": "ok" }))
 }
 
-async fn ready(State(state): State<AppState>) -> (StatusCode, Json<ReadyBody<'static>>) {
+async fn ready(
+    axum::extract::State(state): axum::extract::State<AppState>,
+) -> (axum::http::StatusCode, axum::Json<serde_json::Value>) {
     match sqlx::query("SELECT 1").fetch_one(&state.db).await {
         Ok(_) => (
-            StatusCode::OK,
-            Json(ReadyBody {
-                status: "ok",
-                database: "ok",
-            }),
+            axum::http::StatusCode::OK,
+            axum::Json(serde_json::json!({ "status": "ok", "database": "ok" })),
         ),
         Err(_) => {
             tracing::warn!("readiness check failed");
             (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ReadyBody {
-                    status: "unavailable",
-                    database: "unavailable",
-                }),
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                axum::Json(
+                    serde_json::json!({ "status": "unavailable", "database": "unavailable" }),
+                ),
             )
         }
     }

@@ -15,6 +15,10 @@ pub struct Config {
     pub database_url: String,
     pub bind_addr: SocketAddr,
     pub cors_origin: String,
+    pub app_url: String,
+    pub bootstrap_email: Option<String>,
+    pub resend_api_key: Option<String>,
+    pub email_from: Option<String>,
 }
 
 impl Config {
@@ -31,12 +35,28 @@ impl Config {
             return Err(ConfigError::new("CORS_ORIGIN is empty"));
         }
 
+        let app_url = std::env::var("APP_URL").unwrap_or_else(|_| "http://localhost:3000".into());
+        if app_url.is_empty() {
+            return Err(ConfigError::new("APP_URL is empty"));
+        }
+
         Ok(Self {
             database_url,
             bind_addr,
             cors_origin,
+            app_url: app_url.trim_end_matches('/').to_string(),
+            bootstrap_email: optional_env("BOOTSTRAP_OWNER_EMAIL")
+                .map(|email| email.to_lowercase()),
+            resend_api_key: optional_env("RESEND_API_KEY"),
+            email_from: optional_env("EMAIL_FROM"),
         })
     }
+}
+
+fn optional_env(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
 }
 
 const DATABASE_URL_KEYS: [&str; 3] = [

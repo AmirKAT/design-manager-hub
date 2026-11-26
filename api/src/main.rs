@@ -19,6 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!("listening on {}", config.bind_addr);
-    axum::serve(listener, router(db, &config.cors_origin)?).await?;
+    let state = dmh_api::AppState::from_config(&config, db);
+    axum::serve(listener, router(state)?).await?;
     Ok(())
 }
