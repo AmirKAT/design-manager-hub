@@ -7,11 +7,14 @@ type Health =
 
 async function loadHealth(): Promise<Health> {
   await connection();
-  const base = process.env.API_URL ?? "http://127.0.0.1:8080";
+  const base = process.env.API_URL
+    ?? (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://127.0.0.1:8080");
 
   try {
     const response = await fetch(new URL("/api/v1/health", base), {
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
       return {

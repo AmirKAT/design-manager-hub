@@ -3,4 +3,6 @@
 **/*.rs.bk
 .DS_Store
 .env
-.env.local
+.env.*
+!.env.example
+.vercel
