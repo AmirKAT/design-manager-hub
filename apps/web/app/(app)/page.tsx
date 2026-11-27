@@ -37,7 +37,7 @@ async function PortfolioPage({
     <div className="stack">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Portfolio</h1>
+          <h1 className="text-4xl">Portfolio</h1>
           <p className="text-sm text-[var(--muted)]">
             Today is {formatDate(data.today)} in {data.timezone}. Counts cover active projects.
           </p>
@@ -124,7 +124,7 @@ async function PortfolioPage({
             <option value="next_milestone">Next milestone</option>
           </select>
         </label>
-        <div className="flex items-end gap-3 text-sm">
+        <div className="flex flex-wrap items-end gap-3 text-sm md:col-span-2">
           <label>
             <input type="checkbox" name="attention" value="1" defaultChecked={one(params.attention) === "1"} /> Needs attention
           </label>
@@ -185,7 +185,7 @@ async function PortfolioPage({
             </table>
             <div className="cards p-3">
               {data.projects.map((project) => (
-                <article key={project.id} className="rounded-lg border border-[var(--line)] p-3">
+                <article key={project.id} className="panel p-4">
                   <Link href={`/projects/${project.id}`} className="font-semibold">
                     {project.name}
                   </Link>

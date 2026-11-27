@@ -17,7 +17,7 @@ async function WorkspaceShell({ children }: { children: React.ReactNode }) {
   if (!me.workspace) {
     return (
       <main className="mx-auto grid min-h-screen max-w-lg content-center gap-4 px-6">
-        <h1 className="text-2xl font-semibold">No workspace yet</h1>
+        <h1 className="text-4xl">No workspace yet</h1>
         <p>This account is signed in, but it is not a member of a workspace.</p>
         <SignOutButton />
       </main>
@@ -31,12 +31,16 @@ async function WorkspaceShell({ children }: { children: React.ReactNode }) {
       </a>
       <nav className="nav" aria-label="Workspace">
         <div>
-          <p className="text-xs uppercase tracking-wide text-teal-100/80">Design Manager Hub</p>
-          <p className="font-semibold">{me.workspace?.name ?? "Workspace"}</p>
+          <p className="wordmark">
+            Design Manager
+            <br />
+            Hub
+          </p>
+          <p className="mt-3 text-sm text-[#cfc6ba]">{me.workspace?.name ?? "Workspace"}</p>
         </div>
         <WorkspaceNav />
-        <div className="mt-auto grid gap-2 text-sm">
-          <p>{me.user.name}</p>
+        <div className="mt-auto grid gap-3 text-sm">
+          <p className="px-1 text-[#cfc6ba]">{me.user.name}</p>
           <SignOutButton />
         </div>
       </nav>

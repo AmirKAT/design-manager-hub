@@ -19,7 +19,7 @@ async function Notes({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="stack">
-      <h1 className="text-3xl font-semibold">Notes</h1>
+      <h1 className="text-4xl">Notes</h1>
       {data.can_write ? (
         <section className="panel p-4">
           <NoteForm projectId={id} />

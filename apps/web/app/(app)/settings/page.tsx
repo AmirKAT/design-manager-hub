@@ -18,7 +18,7 @@ async function Settings() {
   return (
     <div className="stack max-w-3xl">
       <header>
-        <h1 className="text-3xl font-semibold">Settings</h1>
+        <h1 className="text-4xl">Settings</h1>
         <p className="text-[var(--muted)]">
           {workspace.name} · {workspace.timezone} · you are {workspace.role}
         </p>

@@ -19,7 +19,7 @@ async function Programme({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="stack">
       <header>
-        <h1 className="text-3xl font-semibold">Programme</h1>
+        <h1 className="text-4xl">Programme</h1>
         <p className="text-[var(--muted)]">
           Uploading a file stores a version. It does not change milestones. Late uses the forecast finish, or the baseline when there is no forecast.
         </p>

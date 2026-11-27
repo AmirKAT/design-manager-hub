@@ -23,7 +23,7 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-[var(--muted)]">{project.reference ?? "No reference"}</p>
-          <h1 className="text-3xl font-semibold">{project.name}</h1>
+          <h1 className="text-4xl">{project.name}</h1>
           <p className="mt-2 flex flex-wrap gap-2">
             <span className="badge">{projectStatus[project.status]}</span>
             <span className={`badge ${tone(project.health)}`}>{healthLabel[project.health]}</span>

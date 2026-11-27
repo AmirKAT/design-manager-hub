@@ -17,7 +17,7 @@ async function Activity({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="stack">
-      <h1 className="text-3xl font-semibold">Activity</h1>
+      <h1 className="text-4xl">Activity</h1>
       {events.length === 0 ? <p className="text-[var(--muted)]">No recorded changes yet.</p> : null}
       <ol className="stack">
         {events.map((event) => (

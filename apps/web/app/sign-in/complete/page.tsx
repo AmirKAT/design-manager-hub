@@ -7,8 +7,8 @@ export default function CompletePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <main className="mx-auto grid min-h-screen max-w-md content-center gap-3 px-6">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
+    <main className="sign-in-panel mx-auto min-h-screen w-full max-w-md">
+      <h1 className="text-4xl">Sign in</h1>
       <Suspense fallback={<p>Checking the sign-in link.</p>}>
         <Token searchParams={searchParams} />
       </Suspense>

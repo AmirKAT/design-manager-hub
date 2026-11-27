@@ -21,7 +21,7 @@ async function Conditions({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="stack">
       <header>
-        <h1 className="text-3xl font-semibold">Conditions</h1>
+        <h1 className="text-4xl">Conditions</h1>
         <p className="text-[var(--muted)]">
           {conditions.length} total · {outstanding.length} outstanding. Overdue items are calculated on the portfolio in the workspace timezone.
         </p>
