@@ -9,7 +9,7 @@ mod state;
 
 pub use config::{Config, ConfigError};
 pub use routes::router;
-pub use state::{hash_token, AppState};
+pub use state::{hash_password, hash_token, AppState};
 
 pub async fn migrate(db: &sqlx::PgPool) -> Result<(), sqlx::migrate::MigrateError> {
     sqlx::migrate!("./migrations").run(db).await

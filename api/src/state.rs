@@ -13,6 +13,7 @@ pub struct AppState {
     pub app_url: String,
     pub cors_origin: String,
     pub bootstrap_email: Option<String>,
+    pub bootstrap_password: Option<String>,
     pub resend_api_key: Option<String>,
     pub email_from: Option<String>,
     pub http: reqwest::Client,
@@ -25,6 +26,7 @@ impl AppState {
             app_url: config.app_url.clone(),
             cors_origin: config.cors_origin.clone(),
             bootstrap_email: config.bootstrap_email.clone(),
+            bootstrap_password: config.bootstrap_password.clone(),
             resend_api_key: config.resend_api_key.clone(),
             email_from: config.email_from.clone(),
             http: reqwest::Client::new(),
@@ -50,6 +52,30 @@ pub fn new_token() -> (String, String) {
 
 pub fn hash_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+pub fn hash_password(password: &str) -> Result<String, ApiError> {
+    use argon2::password_hash::rand_core::OsRng;
+    use argon2::password_hash::{PasswordHasher, SaltString};
+    use argon2::Argon2;
+
+    let salt = SaltString::generate(&mut OsRng);
+    let hash = Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|_| ApiError::database())?;
+    Ok(hash.to_string())
+}
+
+pub fn password_matches(password: &str, encoded: &str) -> bool {
+    use argon2::password_hash::{PasswordHash, PasswordVerifier};
+    use argon2::Argon2;
+
+    let Ok(parsed) = PasswordHash::new(encoded) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .is_ok()
 }
 
 pub fn session_cookie(token: &str, secure: bool) -> String {

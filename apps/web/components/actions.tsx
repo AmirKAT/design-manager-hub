@@ -14,6 +14,49 @@ async function send(path: string, init: RequestInit) {
 }
 
 export function SignInForm() {
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="stack"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setError(null);
+        const data = new FormData(event.currentTarget);
+        try {
+          await send("/api/v1/auth/password", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              email: data.get("email"),
+              password: data.get("password"),
+            }),
+          });
+          // The session cookie was just set, so the next page has to be a full load.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/");
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : "The request failed.");
+        }
+      }}
+    >
+      <label className="field">
+        Email
+        <input name="email" type="email" autoComplete="username" required />
+      </label>
+      <label className="field">
+        Password
+        <input name="password" type="password" autoComplete="current-password" required minLength={8} />
+      </label>
+      <button className="button" type="submit">
+        Sign in
+      </button>
+      {error ? <p role="alert">{error}</p> : null}
+    </form>
+  );
+}
+
+export function MagicLinkForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +83,7 @@ export function SignInForm() {
         Email
         <input name="email" type="email" autoComplete="email" required />
       </label>
-      <button className="button" type="submit">
+      <button className="button secondary" type="submit">
         Email me a sign-in link
       </button>
       {message ? <p role="status">{message}</p> : null}

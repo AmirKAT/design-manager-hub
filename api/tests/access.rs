@@ -14,6 +14,7 @@ fn state(db: PgPool, bootstrap: &str) -> AppState {
         app_url: "http://localhost:3000".into(),
         cors_origin: "http://localhost:3000".into(),
         bootstrap_email: Some(bootstrap.into()),
+        bootstrap_password: None,
         resend_api_key: None,
         email_from: None,
         http: reqwest::Client::new(),
@@ -221,4 +222,70 @@ async fn permissions_are_enforced_on_writes() {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{hidden}");
+}
+
+#[tokio::test]
+async fn password_sign_in_sets_a_session() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let db = PgPoolOptions::new().connect(&url).await.unwrap();
+    dmh_api::migrate(&db).await.unwrap();
+    let email = format!("password-{}@example.com", Uuid::now_v7());
+    let user_id = Uuid::now_v7();
+    let workspace_id = Uuid::now_v7();
+    let hash = dmh_api::hash_password("correct-horse").unwrap();
+    sqlx::query("insert into users (id, email, name, password_hash) values ($1, $2, 'Member', $3)")
+        .bind(user_id)
+        .bind(&email)
+        .bind(hash)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("insert into workspaces (id, name) values ($1, 'Studio')")
+        .bind(workspace_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'member')",
+    )
+    .bind(workspace_id)
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let app = router(state(db.clone(), "owner@example.com")).unwrap();
+    let (status, denied) = call(
+        app,
+        "POST",
+        "/api/v1/auth/password",
+        None,
+        Some(&format!(
+            r#"{{"email":"{email}","password":"wrong-password"}}"#
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{denied}");
+
+    let request = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/password")
+        .header("content-type", "application/json")
+        .body(Body::from(format!(
+            r#"{{"email":"{email}","password":"correct-horse"}}"#
+        )))
+        .unwrap();
+    let response = router(state(db, "owner@example.com"))
+        .unwrap()
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookie = response
+        .headers()
+        .get("set-cookie")
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(cookie.starts_with("dmh_session="));
 }

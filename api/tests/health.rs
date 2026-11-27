@@ -13,6 +13,7 @@ fn test_state(db: PgPool) -> AppState {
         app_url: "http://localhost:3000".into(),
         cors_origin: "http://localhost:3000".into(),
         bootstrap_email: None,
+        bootstrap_password: None,
         resend_api_key: None,
         email_from: None,
         http: reqwest::Client::new(),

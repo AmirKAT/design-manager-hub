@@ -6,8 +6,8 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use crate::auth::{
-    create_invitation, create_session, get_workspace, logout, me, request_magic_link,
-    update_workspace,
+    create_invitation, create_session, get_workspace, logout, me, password_login,
+    request_magic_link, update_workspace,
 };
 use crate::config::ConfigError;
 use crate::projects::{
@@ -35,6 +35,7 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
         .route("/api/v1/health", get(health))
         .route("/api/v1/ready", get(ready))
         .route("/api/v1/auth/magic-link", post(request_magic_link))
+        .route("/api/v1/auth/password", post(password_login))
         .route("/api/v1/auth/session", post(create_session).delete(logout))
         .route("/api/v1/me", get(me))
         .route(

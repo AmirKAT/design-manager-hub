@@ -8,8 +8,9 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::state::{
-    clear_cookie, cookie_header, current_user, hash_token, membership, new_token, normalize_email,
-    send_magic_link, session_cookie, AppState, CurrentUser, Membership,
+    clear_cookie, cookie_header, current_user, hash_password, hash_token, membership, new_token,
+    normalize_email, password_matches, send_magic_link, session_cookie, AppState, CurrentUser,
+    Membership,
 };
 
 #[derive(Deserialize)]
@@ -167,6 +168,187 @@ pub async fn create_session(
         [(axum::http::header::SET_COOKIE, cookie_header(cookie))],
         Json(me),
     ))
+}
+
+#[derive(Deserialize)]
+pub struct PasswordBody {
+    pub email: String,
+    pub password: String,
+}
+
+pub async fn password_login(
+    State(state): State<AppState>,
+    Json(body): Json<PasswordBody>,
+) -> Result<
+    (
+        StatusCode,
+        [(axum::http::HeaderName, axum::http::HeaderValue); 1],
+        Json<MeResponse>,
+    ),
+    ApiError,
+> {
+    let Some(email) = normalize_email(&body.email) else {
+        return Err(credentials());
+    };
+    if body.password.len() < 8 || body.password.len() > 200 {
+        return Err(credentials());
+    }
+
+    let existing = sqlx::query_as::<_, (Uuid, String, Option<String>)>(
+        "select id, name, password_hash from users where email = $1",
+    )
+    .bind(&email)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| ApiError::database())?;
+
+    if let Some((id, name, hash)) = existing {
+        let bootstrap = bootstrap_password(&state, &email, &body.password);
+        let recognised = match hash.as_deref() {
+            Some(encoded) => password_matches(&body.password, encoded),
+            None => bootstrap,
+        };
+        if !recognised {
+            let _ = password_matches(&body.password, dummy_password_hash());
+            return Err(credentials());
+        }
+        if hash.is_none() {
+            let password_hash = hash_password(&body.password)?;
+            sqlx::query("update users set password_hash = $2 where id = $1")
+                .bind(id)
+                .bind(password_hash)
+                .execute(&state.db)
+                .await
+                .map_err(|_| ApiError::database())?;
+        }
+        let user = CurrentUser { id, email, name };
+        return open_session(&state, &user).await;
+    }
+
+    let _ = password_matches(&body.password, dummy_password_hash());
+    let bootstrap = bootstrap_password(&state, &email, &body.password);
+    if !bootstrap {
+        return Err(credentials());
+    }
+
+    let password_hash = hash_password(&body.password)?;
+    let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
+    sqlx::query("select pg_advisory_xact_lock(81421)")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::database())?;
+    let members: i64 = sqlx::query_scalar("select count(*) from workspace_members")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| ApiError::database())?;
+    if members != 0 {
+        return Err(credentials());
+    }
+    let user = ensure_user(&mut tx, &email).await?;
+    sqlx::query("update users set password_hash = $2 where id = $1")
+        .bind(user.id)
+        .bind(&password_hash)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::database())?;
+    ensure_access(&state, &mut tx, &user).await?;
+    let (session_token, session_hash) = new_token();
+    sqlx::query(
+        "insert into sessions (id, user_id, token_hash, expires_at)
+         values ($1, $2, $3, $4)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(user.id)
+    .bind(session_hash)
+    .bind(Utc::now() + Duration::days(14))
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::database())?;
+    tx.commit().await.map_err(|_| ApiError::database())?;
+    session_response(&state, &user, &session_token).await
+}
+
+async fn open_session(
+    state: &AppState,
+    user: &CurrentUser,
+) -> Result<
+    (
+        StatusCode,
+        [(axum::http::HeaderName, axum::http::HeaderValue); 1],
+        Json<MeResponse>,
+    ),
+    ApiError,
+> {
+    let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
+    ensure_access(state, &mut tx, user).await?;
+    let (session_token, session_hash) = new_token();
+    sqlx::query(
+        "insert into sessions (id, user_id, token_hash, expires_at)
+         values ($1, $2, $3, $4)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(user.id)
+    .bind(session_hash)
+    .bind(Utc::now() + Duration::days(14))
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| ApiError::database())?;
+    tx.commit().await.map_err(|_| ApiError::database())?;
+    session_response(state, user, &session_token).await
+}
+
+async fn session_response(
+    state: &AppState,
+    user: &CurrentUser,
+    session_token: &str,
+) -> Result<
+    (
+        StatusCode,
+        [(axum::http::HeaderName, axum::http::HeaderValue); 1],
+        Json<MeResponse>,
+    ),
+    ApiError,
+> {
+    let me = me_body(&state.db, user, state.email_configured()).await?;
+    let cookie = session_cookie(session_token, state.cookie_secure());
+    Ok((
+        StatusCode::OK,
+        [(axum::http::header::SET_COOKIE, cookie_header(cookie))],
+        Json(me),
+    ))
+}
+
+fn bootstrap_password(state: &AppState, email: &str, password: &str) -> bool {
+    state.bootstrap_email.as_deref() == Some(email)
+        && state
+            .bootstrap_password
+            .as_deref()
+            .is_some_and(|expected| secrets_equal(password, expected))
+}
+
+fn credentials() -> ApiError {
+    ApiError::new(
+        StatusCode::UNAUTHORIZED,
+        "unauthorised",
+        "The email or password is not recognised.",
+    )
+}
+
+fn secrets_equal(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    left.iter()
+        .zip(right)
+        .fold(0u8, |diff, (a, b)| diff | (a ^ b))
+        == 0
+}
+
+fn dummy_password_hash() -> &'static str {
+    use std::sync::OnceLock;
+    static DUMMY: OnceLock<String> = OnceLock::new();
+    DUMMY.get_or_init(|| hash_password("dummy-password-value").unwrap_or_else(|_| String::new()))
 }
 
 pub async fn logout(

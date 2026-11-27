@@ -17,6 +17,7 @@ pub struct Config {
     pub cors_origin: String,
     pub app_url: String,
     pub bootstrap_email: Option<String>,
+    pub bootstrap_password: Option<String>,
     pub resend_api_key: Option<String>,
     pub email_from: Option<String>,
 }
@@ -47,6 +48,7 @@ impl Config {
             app_url: app_url.trim_end_matches('/').to_string(),
             bootstrap_email: optional_env("BOOTSTRAP_OWNER_EMAIL")
                 .map(|email| email.to_lowercase()),
+            bootstrap_password: optional_env("BOOTSTRAP_OWNER_PASSWORD"),
             resend_api_key: optional_env("RESEND_API_KEY"),
             email_from: optional_env("EMAIL_FROM"),
         })

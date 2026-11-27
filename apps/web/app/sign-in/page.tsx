@@ -1,4 +1,4 @@
-import { SignInForm } from "../../components/actions";
+import { MagicLinkForm, SignInForm } from "../../components/actions";
 
 export default function SignInPage() {
   return (
@@ -6,13 +6,17 @@ export default function SignInPage() {
       <div>
         <p className="text-sm text-[var(--muted)]">Design Manager Hub</p>
         <h1 className="text-3xl font-semibold">Sign in</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Use the email address for your workspace. The link expires after 20 minutes.
-        </p>
+        <p className="mt-2 text-[var(--muted)]">Use the email and password for your workspace.</p>
       </div>
       <section className="panel p-5">
         <SignInForm />
       </section>
+      <details className="text-sm">
+        <summary>Email me a link instead</summary>
+        <div className="panel mt-3 p-5">
+          <MagicLinkForm />
+        </div>
+      </details>
     </main>
   );
 }

@@ -67,4 +67,4 @@ Every project row carries `workspace_id`. Membership, the design manager, health
 
 Workspace roles are `owner` and `member`. Project roles are `editor` and `viewer`. A workspace owner can see and change every project. A member sees only projects they belong to. Health stays `not_assessed` until a person sets it with a reason. Creating a project creates its first programme in the same transaction.
 
-The first owner is created when `BOOTSTRAP_OWNER_EMAIL` matches the address that requests a magic link and the workspace has no members. Set `RESEND_API_KEY` and `EMAIL_FROM` to deliver that link. On localhost, the API logs the link instead.
+Sign in with an email and password. The first owner is created when `BOOTSTRAP_OWNER_EMAIL` and `BOOTSTRAP_OWNER_PASSWORD` match and the workspace has no members. A magic link is still available. Set `RESEND_API_KEY` and `EMAIL_FROM` to deliver it. On localhost, the API logs the link instead.
