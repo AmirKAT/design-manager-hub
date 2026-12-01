@@ -77,6 +77,7 @@ export function UpdateForm() {
               body: data.get("body"),
               source_url: data.get("source_url"),
               published_on: published || null,
+              channel: data.get("channel"),
             }),
           });
           window.location.reload();
@@ -86,6 +87,13 @@ export function UpdateForm() {
       }}
     >
       <h2 className="font-semibold">Add an update</h2>
+      <label>
+        Section
+        <select name="channel" defaultValue="construction">
+          <option value="construction">Construction</option>
+          <option value="design">Design news</option>
+        </select>
+      </label>
       <label>
         Title
         <input name="title" required maxLength={160} />

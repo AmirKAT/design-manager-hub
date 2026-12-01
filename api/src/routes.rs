@@ -1,6 +1,6 @@
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -10,10 +10,7 @@ use crate::actions::{
     list_workspace_actions, update_action, update_document, upload_action_document,
     upload_document,
 };
-use crate::auth::{
-    create_invitation, create_session, get_workspace, logout, me, password_login,
-    request_magic_link, update_workspace,
-};
+use crate::auth::{create_invitation, get_workspace, logout, me, password_login, update_workspace};
 use crate::config::ConfigError;
 use crate::projects::{
     archive_project, create_project, portfolio, project_overview, restore_project, update_project,
@@ -43,9 +40,8 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
     Ok(Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/ready", get(ready))
-        .route("/api/v1/auth/magic-link", post(request_magic_link))
         .route("/api/v1/auth/password", post(password_login))
-        .route("/api/v1/auth/session", post(create_session).delete(logout))
+        .route("/api/v1/auth/session", delete(logout))
         .route("/api/v1/me", get(me))
         .route(
             "/api/v1/workspace",

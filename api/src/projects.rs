@@ -62,6 +62,7 @@ pub struct ProjectBody {
     pub outstanding_conditions: i64,
     pub overdue_milestones: i64,
     pub requires_attention: bool,
+    pub progress: i64,
 }
 
 #[derive(Serialize)]
@@ -81,6 +82,7 @@ pub struct AttentionBody {
     pub subject_id: Uuid,
     pub label: String,
     pub section: Option<String>,
+    pub due_on: Option<NaiveDate>,
 }
 
 #[derive(Serialize)]
@@ -105,6 +107,7 @@ pub struct PortfolioResponse {
     pub attention: Vec<AttentionBody>,
     pub projects: Vec<ProjectBody>,
     pub total: usize,
+    pub last_opened_on: Option<NaiveDate>,
 }
 
 #[derive(Deserialize)]
@@ -163,6 +166,7 @@ pub async fn portfolio(
                     subject_id: item.id,
                     label: item.name.clone(),
                     section: None,
+                    due_on: effective_finish(item.forecast_finish, item.baseline_finish),
                 });
             }
         }
@@ -182,6 +186,7 @@ pub async fn portfolio(
                     subject_id: item.id,
                     label,
                     section: Some(item.kind.clone()),
+                    due_on: item.due_on,
                 });
             }
         }
@@ -196,6 +201,7 @@ pub async fn portfolio(
                     subject_id: item.id,
                     label: item.description.clone(),
                     section: None,
+                    due_on: item.due_on,
                 });
             }
         }
@@ -233,6 +239,7 @@ pub async fn portfolio(
                 .filter(|item| item.kind == AttentionKind::OverdueMilestone)
                 .count() as i64,
             requires_attention: !project_attention.is_empty(),
+            progress: progress_percent(&project_milestones),
         };
         if row.archived_at.is_none() {
             attention.extend(project_attention);
@@ -351,6 +358,20 @@ pub async fn portfolio(
     let limit = query.limit.unwrap_or(50).clamp(1, 100) as usize;
     let projects = filtered.into_iter().skip(offset).take(limit).collect();
 
+    let last_opened_on = sqlx::query_scalar(
+        "select (timezone($2, created_at))::date
+         from sessions
+         where user_id = $1
+         order by created_at desc
+         offset 1
+         limit 1",
+    )
+    .bind(user.id)
+    .bind(&member.timezone)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| ApiError::database())?;
+
     Ok(Json(PortfolioResponse {
         today,
         timezone: member.timezone,
@@ -358,7 +379,19 @@ pub async fn portfolio(
         attention,
         projects,
         total,
+        last_opened_on,
     }))
+}
+
+fn progress_percent(items: &[MilestoneView]) -> i64 {
+    if items.is_empty() {
+        return 0;
+    }
+    let done = items
+        .iter()
+        .filter(|item| item.status == MilestoneStatus::Completed)
+        .count();
+    ((done * 100) / items.len()) as i64
 }
 
 fn health_order(health: &str) -> u8 {
@@ -882,6 +915,7 @@ pub async fn project_overview(
                 subject_id: item.id,
                 label: item.name.clone(),
                 section: None,
+                due_on: effective_finish(item.forecast_finish, item.baseline_finish),
             });
         }
     }
@@ -896,6 +930,7 @@ pub async fn project_overview(
                 subject_id: item.id,
                 label: item.title.clone(),
                 section: Some(item.kind.clone()),
+                due_on: item.due_on,
             });
         }
     }
@@ -910,6 +945,7 @@ pub async fn project_overview(
                 subject_id: item.id,
                 label: item.description.clone(),
                 section: None,
+                due_on: item.due_on,
             });
         }
     }
@@ -948,6 +984,7 @@ pub async fn project_overview(
             .filter(|item| item.kind == AttentionKind::OverdueMilestone)
             .count() as i64,
         requires_attention: !attention.is_empty(),
+        progress: progress_percent(&milestones),
     };
     let programme_id: Uuid = sqlx::query_scalar(
         "select id from programmes where workspace_id = $1 and project_id = $2 order by created_at limit 1",

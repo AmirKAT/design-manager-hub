@@ -15,6 +15,7 @@ pub struct ConstructionUpdateBody {
     pub body: String,
     pub source_url: Option<String>,
     pub published_on: Option<NaiveDate>,
+    pub channel: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -31,6 +32,7 @@ pub struct ConstructionUpdateWrite {
     pub body: String,
     pub source_url: Option<String>,
     pub published_on: Option<NaiveDate>,
+    pub channel: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -67,11 +69,12 @@ pub async fn list_construction_updates(
             String,
             Option<String>,
             Option<NaiveDate>,
+            String,
             DateTime<Utc>,
             DateTime<Utc>,
         ),
     >(
-        "select id, title, body, source_url, published_on, created_at, updated_at
+        "select id, title, body, source_url, published_on, channel, created_at, updated_at
          from construction_updates
          where workspace_id = $1
          order by published_on desc nulls last, created_at desc",
@@ -90,8 +93,9 @@ pub async fn list_construction_updates(
                 body: row.2,
                 source_url: row.3,
                 published_on: row.4,
-                created_at: row.5,
-                updated_at: row.6,
+                channel: row.5,
+                created_at: row.6,
+                updated_at: row.7,
             })
             .collect(),
     }))
@@ -125,11 +129,16 @@ pub async fn create_construction_update(
             ));
         }
     }
+    let channel = match body.channel.as_deref() {
+        Some("design") => "design",
+        Some("construction") | None => "construction",
+        Some(_) => return Err(ApiError::invalid("Choose construction or design news.")),
+    };
     let id = Uuid::now_v7();
     sqlx::query(
         "insert into construction_updates (
-            id, workspace_id, title, body, source_url, published_on, created_by
-         ) values ($1,$2,$3,$4,$5,$6,$7)",
+            id, workspace_id, title, body, source_url, published_on, channel, created_by
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8)",
     )
     .bind(id)
     .bind(member.workspace_id)
@@ -137,6 +146,7 @@ pub async fn create_construction_update(
     .bind(text)
     .bind(source)
     .bind(body.published_on)
+    .bind(channel)
     .bind(user.id)
     .execute(&state.db)
     .await

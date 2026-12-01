@@ -1,4 +1,4 @@
-import { MagicLinkForm, SignInForm } from "../../components/actions";
+import { SignInForm } from "../../components/actions";
 
 export default function SignInPage() {
   return (
@@ -15,12 +15,6 @@ export default function SignInPage() {
         <section className="panel p-5">
           <SignInForm />
         </section>
-        <details className="text-sm">
-          <summary>Email me a link instead</summary>
-          <div className="panel mt-3 p-5">
-            <MagicLinkForm />
-          </div>
-        </details>
       </section>
     </main>
   );

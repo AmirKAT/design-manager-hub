@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { SignOutButton } from "../../components/actions";
-import { WorkspaceNav } from "../../components/nav";
+import { WorkspaceFrame } from "../../components/frame";
 import { requireApi } from "../../lib/api";
 import type { Me } from "../../lib/types";
 
@@ -25,28 +25,8 @@ async function WorkspaceShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="shell">
-      <a className="skip-link" href="#content">
-        Skip to content
-      </a>
-      <nav className="nav" aria-label="Workspace">
-        <div>
-          <p className="wordmark">
-            Design Manager
-            <br />
-            Hub
-          </p>
-          <p className="mt-3 text-sm text-[#cfc6ba]">{me.workspace?.name ?? "Workspace"}</p>
-        </div>
-        <WorkspaceNav />
-        <div className="mt-auto grid gap-3 text-sm">
-          <p className="px-1 text-[#cfc6ba]">{me.user.name}</p>
-          <SignOutButton />
-        </div>
-      </nav>
-      <div id="content" className="main">
-        {children}
-      </div>
-    </div>
+    <WorkspaceFrame name={me.user.name} workspaceName={me.workspace.name}>
+      {children}
+    </WorkspaceFrame>
   );
 }

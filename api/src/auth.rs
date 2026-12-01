@@ -9,19 +9,8 @@ use uuid::Uuid;
 use crate::error::ApiError;
 use crate::state::{
     clear_cookie, cookie_header, current_user, hash_password, hash_token, membership, new_token,
-    normalize_email, password_matches, send_magic_link, session_cookie, AppState, CurrentUser,
-    Membership,
+    normalize_email, password_matches, session_cookie, AppState, CurrentUser, Membership,
 };
-
-#[derive(Deserialize)]
-pub struct MagicLinkBody {
-    pub email: String,
-}
-
-#[derive(Deserialize)]
-pub struct SessionBody {
-    pub token: String,
-}
 
 #[derive(Serialize)]
 pub struct Accepted {
@@ -32,7 +21,6 @@ pub struct Accepted {
 pub struct MeResponse {
     pub user: UserBody,
     pub workspace: Option<WorkspaceBody>,
-    pub email_delivery: &'static str,
 }
 
 #[derive(Serialize)]
@@ -48,126 +36,6 @@ pub struct WorkspaceBody {
     pub name: String,
     pub timezone: String,
     pub role: String,
-}
-
-pub async fn request_magic_link(
-    State(state): State<AppState>,
-    Json(body): Json<MagicLinkBody>,
-) -> Result<Json<Accepted>, ApiError> {
-    let Some(email) = normalize_email(&body.email) else {
-        return Err(ApiError::invalid("Enter a valid email address."));
-    };
-
-    let recent: i64 = sqlx::query_scalar(
-        "select count(*) from magic_links
-         where email = $1 and created_at > now() - interval '1 hour'",
-    )
-    .bind(&email)
-    .fetch_one(&state.db)
-    .await
-    .map_err(|_| ApiError::database())?;
-    if recent >= 5 {
-        return Ok(Json(Accepted { status: "accepted" }));
-    }
-
-    let known_user: bool =
-        sqlx::query_scalar("select exists(select 1 from users where email = $1)")
-            .bind(&email)
-            .fetch_one(&state.db)
-            .await
-            .map_err(|_| ApiError::database())?;
-    let invited: bool = sqlx::query_scalar(
-        "select exists(
-            select 1 from invitations
-            where email = $1 and accepted_at is null and expires_at > now()
-         )",
-    )
-    .bind(&email)
-    .fetch_one(&state.db)
-    .await
-    .map_err(|_| ApiError::database())?;
-    let members: i64 = sqlx::query_scalar("select count(*) from workspace_members")
-        .fetch_one(&state.db)
-        .await
-        .map_err(|_| ApiError::database())?;
-    let bootstrap = members == 0 && state.bootstrap_email.as_deref() == Some(email.as_str());
-    if !known_user && !invited && !bootstrap {
-        return Ok(Json(Accepted { status: "accepted" }));
-    }
-
-    let (token, hash) = new_token();
-    sqlx::query(
-        "insert into magic_links (id, email, token_hash, expires_at)
-         values ($1, $2, $3, $4)",
-    )
-    .bind(Uuid::now_v7())
-    .bind(&email)
-    .bind(hash)
-    .bind(Utc::now() + Duration::minutes(20))
-    .execute(&state.db)
-    .await
-    .map_err(|_| ApiError::database())?;
-
-    let link = format!("{}/sign-in/complete?token={token}", state.app_url);
-    send_magic_link(&state, &email, &link).await?;
-    Ok(Json(Accepted { status: "accepted" }))
-}
-
-pub async fn create_session(
-    State(state): State<AppState>,
-    Json(body): Json<SessionBody>,
-) -> Result<
-    (
-        StatusCode,
-        [(axum::http::HeaderName, axum::http::HeaderValue); 1],
-        Json<MeResponse>,
-    ),
-    ApiError,
-> {
-    let token = body.token.trim();
-    if token.len() < 32 {
-        return Err(ApiError::invalid("That sign-in link is not valid."));
-    }
-    let hash = hash_token(token);
-
-    let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
-    let email: Option<String> = sqlx::query_scalar(
-        "update magic_links
-         set consumed_at = now()
-         where token_hash = $1 and consumed_at is null and expires_at > now()
-         returning email",
-    )
-    .bind(&hash)
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| ApiError::database())?;
-    let Some(email) = email else {
-        return Err(ApiError::invalid("That sign-in link has expired."));
-    };
-
-    let user = ensure_user(&mut tx, &email).await?;
-    ensure_access(&state, &mut tx, &user).await?;
-    let (session_token, session_hash) = new_token();
-    sqlx::query(
-        "insert into sessions (id, user_id, token_hash, expires_at)
-         values ($1, $2, $3, $4)",
-    )
-    .bind(Uuid::now_v7())
-    .bind(user.id)
-    .bind(session_hash)
-    .bind(Utc::now() + Duration::days(14))
-    .execute(&mut *tx)
-    .await
-    .map_err(|_| ApiError::database())?;
-    tx.commit().await.map_err(|_| ApiError::database())?;
-
-    let me = me_body(&state.db, &user, state.email_configured()).await?;
-    let cookie = session_cookie(&session_token, state.cookie_secure());
-    Ok((
-        StatusCode::OK,
-        [(axum::http::header::SET_COOKIE, cookie_header(cookie))],
-        Json(me),
-    ))
 }
 
 #[derive(Deserialize)]
@@ -309,7 +177,7 @@ async fn session_response(
     ),
     ApiError,
 > {
-    let me = me_body(&state.db, user, state.email_configured()).await?;
+    let me = me_body(&state.db, user).await?;
     let cookie = session_cookie(session_token, state.cookie_secure());
     Ok((
         StatusCode::OK,
@@ -383,16 +251,10 @@ pub async fn me(
     headers: HeaderMap,
 ) -> Result<Json<MeResponse>, ApiError> {
     let user = current_user(&state, &headers).await?;
-    Ok(Json(
-        me_body(&state.db, &user, state.email_configured()).await?,
-    ))
+    Ok(Json(me_body(&state.db, &user).await?))
 }
 
-async fn me_body(
-    db: &PgPool,
-    user: &CurrentUser,
-    email_configured: bool,
-) -> Result<MeResponse, ApiError> {
+async fn me_body(db: &PgPool, user: &CurrentUser) -> Result<MeResponse, ApiError> {
     let workspace = membership_body(db, user.id).await?;
     Ok(MeResponse {
         user: UserBody {
@@ -401,11 +263,6 @@ async fn me_body(
             name: user.name.clone(),
         },
         workspace,
-        email_delivery: if email_configured {
-            "configured"
-        } else {
-            "not_configured"
-        },
     })
 }
 
@@ -609,7 +466,7 @@ pub async fn create_invitation(
         }
     }
 
-    let (token, hash) = new_token();
+    let (_token, hash) = new_token();
     let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
     sqlx::query(
         "delete from invitations
@@ -636,22 +493,8 @@ pub async fn create_invitation(
     .execute(&mut *tx)
     .await
     .map_err(|_| ApiError::database())?;
-
-    sqlx::query(
-        "insert into magic_links (id, email, token_hash, expires_at)
-         values ($1, $2, $3, $4)",
-    )
-    .bind(Uuid::now_v7())
-    .bind(&email)
-    .bind(&hash)
-    .bind(Utc::now() + Duration::days(7))
-    .execute(&mut *tx)
-    .await
-    .map_err(|_| ApiError::database())?;
     tx.commit().await.map_err(|_| ApiError::database())?;
 
-    let link = format!("{}/sign-in/complete?token={token}", state.app_url);
-    send_magic_link(&state, &email, &link).await?;
     Ok((StatusCode::CREATED, Json(Accepted { status: "invited" })))
 }
 
@@ -672,7 +515,6 @@ pub struct WorkspaceDetail {
     pub name: String,
     pub timezone: String,
     pub role: String,
-    pub email_delivery: &'static str,
     pub members: Vec<MemberBody>,
     pub invitations: Vec<InvitationBody>,
 }
@@ -726,11 +568,6 @@ pub async fn get_workspace(
         name: member.workspace_name,
         timezone: member.timezone,
         role: member.role,
-        email_delivery: if state.email_configured() {
-            "configured"
-        } else {
-            "not_configured"
-        },
         members: members
             .into_iter()
             .map(|(user_id, name, email, role)| MemberBody {

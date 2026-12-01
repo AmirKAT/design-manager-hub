@@ -1,4 +1,4 @@
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::http::{HeaderMap, HeaderValue};
 use chrono::NaiveDate;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -14,9 +14,6 @@ pub struct AppState {
     pub cors_origin: String,
     pub bootstrap_email: Option<String>,
     pub bootstrap_password: Option<String>,
-    pub resend_api_key: Option<String>,
-    pub email_from: Option<String>,
-    pub http: reqwest::Client,
 }
 
 impl AppState {
@@ -27,18 +24,11 @@ impl AppState {
             cors_origin: config.cors_origin.clone(),
             bootstrap_email: config.bootstrap_email.clone(),
             bootstrap_password: config.bootstrap_password.clone(),
-            resend_api_key: config.resend_api_key.clone(),
-            email_from: config.email_from.clone(),
-            http: reqwest::Client::new(),
         }
     }
 
     pub fn cookie_secure(&self) -> bool {
         self.app_url.starts_with("https://")
-    }
-
-    pub fn email_configured(&self) -> bool {
-        self.resend_api_key.is_some() && self.email_from.is_some()
     }
 }
 
@@ -303,53 +293,6 @@ pub fn normalize_email(input: &str) -> Option<String> {
         return None;
     }
     Some(email)
-}
-
-pub async fn send_magic_link(state: &AppState, email: &str, link: &str) -> Result<(), ApiError> {
-    let subject = "Sign in to Design Manager Hub";
-    let text = format!(
-        "Use this link to sign in. It expires in 20 minutes.\n\n{link}\n\nIf you did not ask for this, you can ignore the message."
-    );
-    if let (Some(api_key), Some(from)) = (&state.resend_api_key, &state.email_from) {
-        let response = state
-            .http
-            .post("https://api.resend.com/emails")
-            .bearer_auth(api_key)
-            .json(&serde_json::json!({
-                "from": from,
-                "to": [email],
-                "subject": subject,
-                "text": text,
-            }))
-            .send()
-            .await
-            .map_err(|error| {
-                tracing::warn!(%error, "magic link email failed");
-                ApiError::new(
-                    StatusCode::BAD_GATEWAY,
-                    "email",
-                    "The sign-in email could not be sent.",
-                )
-            })?;
-        if !response.status().is_success() {
-            tracing::warn!(status = %response.status(), "magic link email was rejected");
-            return Err(ApiError::new(
-                StatusCode::BAD_GATEWAY,
-                "email",
-                "The sign-in email could not be sent.",
-            ));
-        }
-        return Ok(());
-    }
-
-    if state.app_url.starts_with("http://localhost")
-        || state.app_url.starts_with("http://127.0.0.1")
-    {
-        tracing::info!(%email, %link, "magic link created for local sign-in");
-    } else {
-        tracing::warn!(%email, "magic link created but email delivery is not configured");
-    }
-    Ok(())
 }
 
 pub fn cookie_header(value: String) -> HeaderValue {

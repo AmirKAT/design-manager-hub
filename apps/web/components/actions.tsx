@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 async function send(path: string, init: RequestInit) {
   const response = await fetch(path, { ...init, credentials: "same-origin" });
@@ -54,68 +54,6 @@ export function SignInForm() {
       {error ? <p role="alert">{error}</p> : null}
     </form>
   );
-}
-
-export function MagicLinkForm() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  return (
-    <form
-      className="stack"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setError(null);
-        const data = new FormData(event.currentTarget);
-        try {
-          await send("/api/v1/auth/magic-link", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ email: data.get("email") }),
-          });
-          setMessage("If this address can sign in, a link is on its way.");
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "The request failed.");
-        }
-      }}
-    >
-      <label className="field">
-        Email
-        <input name="email" type="email" autoComplete="email" required />
-      </label>
-      <button className="button secondary" type="submit">
-        Email me a sign-in link
-      </button>
-      {message ? <p role="status">{message}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
-    </form>
-  );
-}
-
-export function CompleteSignIn({ token }: { token: string }) {
-  const [error, setError] = useState<string | null>(null);
-  const started = useRef(false);
-
-  useEffect(() => {
-    // Development mode runs this effect twice. The token can be exchanged once.
-    if (started.current) return;
-    started.current = true;
-    void send("/api/v1/auth/session", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
-    })
-      .then(() => {
-        // The session cookie was just set, so the next page has to be a full load.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/");
-      })
-      .catch((caught: unknown) => {
-        setError(caught instanceof Error ? caught.message : "That link has expired.");
-      });
-  }, [token]);
-
-  return <p role="status">{error ?? "Signing you in."}</p>;
 }
 
 export function SignOutButton() {
