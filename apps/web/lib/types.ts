@@ -12,6 +12,7 @@ export type Attention = {
   subject_type: string;
   subject_id: string;
   label: string;
+  section: string | null;
 };
 
 export type Project = {
@@ -45,6 +46,11 @@ export type Portfolio = {
     requiring_attention: number;
     overdue_milestones: number;
     outstanding_conditions: number;
+    at_risk_or_off_track: number;
+    overdue_actions: number;
+    deadlines_within_14_days: number;
+    awaiting_approval: number;
+    attention_required: number;
     scope: string;
   };
   attention: Attention[];
@@ -113,6 +119,7 @@ export type Programme = {
 
 export type Condition = {
   id: string;
+  kind: string;
   reference: string | null;
   title: string;
   body: string | null;
@@ -160,6 +167,41 @@ export type Activity = {
   subject_id: string | null;
   actor_name: string;
   created_at: string;
+};
+
+export type ActionItem = {
+  id: string;
+  project_id: string;
+  project_name: string;
+  description: string;
+  responsible_label: string | null;
+  due_on: string | null;
+  priority: string;
+  status: string;
+  note_id: string | null;
+  milestone_id: string | null;
+  condition_id: string | null;
+  updated_at: string;
+  can_write: boolean;
+  comments: { id: string; body: string; author_name: string; created_at: string }[];
+  history: { summary: string; actor_name: string; created_at: string }[];
+  documents: { id: string; filename: string; category: string | null; revision: string | null }[];
+};
+
+export type Actions = {
+  today: string;
+  actions: ActionItem[];
+};
+
+export type ProjectDocument = {
+  id: string;
+  filename: string;
+  category: string | null;
+  revision: string | null;
+  content_type: string;
+  byte_size: number;
+  created_at: string;
+  links: { target_type: string; target_id: string }[];
 };
 
 export type Workspace = {

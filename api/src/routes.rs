@@ -5,6 +5,11 @@ use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
+use crate::actions::{
+    create_action, create_comment, link_document, list_documents, list_project_actions,
+    list_workspace_actions, update_action, update_document, upload_action_document,
+    upload_document,
+};
 use crate::auth::{
     create_invitation, create_session, get_workspace, logout, me, password_login,
     request_magic_link, update_workspace,
@@ -43,6 +48,7 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
             get(get_workspace).patch(update_workspace),
         )
         .route("/api/v1/invitations", post(create_invitation))
+        .route("/api/v1/actions", get(list_workspace_actions))
         .route("/api/v1/portfolio", get(portfolio))
         .route("/api/v1/projects", post(create_project))
         .route(
@@ -85,6 +91,34 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
             axum::routing::delete(delete_note),
         )
         .route("/api/v1/projects/{id}/activity", get(list_activity))
+        .route(
+            "/api/v1/projects/{id}/actions",
+            get(list_project_actions).post(create_action),
+        )
+        .route(
+            "/api/v1/projects/{id}/actions/{action_id}",
+            axum::routing::patch(update_action),
+        )
+        .route(
+            "/api/v1/projects/{id}/actions/{action_id}/comments",
+            post(create_comment),
+        )
+        .route(
+            "/api/v1/projects/{id}/actions/{action_id}/documents",
+            post(upload_action_document),
+        )
+        .route(
+            "/api/v1/projects/{id}/documents",
+            get(list_documents).post(upload_document),
+        )
+        .route(
+            "/api/v1/projects/{id}/documents/{document_id}",
+            axum::routing::patch(update_document),
+        )
+        .route(
+            "/api/v1/projects/{id}/documents/{document_id}/links",
+            post(link_document),
+        )
         .route("/api/v1/projects/{id}/imports", post(import_csv))
         .route("/api/v1/documents/{id}", get(download_document))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))

@@ -398,7 +398,13 @@ export function ProgrammeUpload({ projectId }: { projectId: string }) {
   );
 }
 
-export function ConditionForm({ projectId }: { projectId: string }) {
+export function ConditionForm({
+  projectId,
+  kind = "planning",
+}: {
+  projectId: string;
+  kind?: "planning" | "building_control" | "warranty";
+}) {
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -411,6 +417,7 @@ export function ConditionForm({ projectId }: { projectId: string }) {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
+              kind,
               reference: data.get("reference"),
               title: data.get("title"),
               body: data.get("body"),
@@ -463,15 +470,17 @@ export function ConditionForm({ projectId }: { projectId: string }) {
             <option value="not_applicable">Not applicable</option>
           </select>
         </label>
-        <label className="field">
-          Trigger
-          <select name="trigger_kind" defaultValue="">
-            <option value="">None</option>
-            <option value="pre_commencement">Pre-commencement</option>
-            <option value="pre_occupation">Pre-occupation</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
+        {kind === "planning" ? (
+          <label className="field">
+            Trigger
+            <select name="trigger_kind" defaultValue="">
+              <option value="">None</option>
+              <option value="pre_commencement">Pre-commencement</option>
+              <option value="pre_occupation">Pre-occupation</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+        ) : null}
       </div>
       <label className="field">
         Due date

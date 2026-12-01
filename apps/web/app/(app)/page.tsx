@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireApi } from "../../lib/api";
-import { attentionLabel, formatDate, formatWhen, healthLabel, projectStatus, tone } from "../../lib/labels";
+import { attentionHref, attentionLabel, formatDate, formatWhen, healthLabel, projectStatus, tone } from "../../lib/labels";
 import type { Portfolio } from "../../lib/types";
 
 function one(value: string | string[] | undefined): string {
@@ -53,16 +53,24 @@ async function PortfolioPage({
           <strong>{data.counts.active_projects}</strong>
         </article>
         <article className="panel metric">
-          <span>Requiring attention</span>
-          <strong>{data.counts.requiring_attention}</strong>
+          <span>At risk or off track</span>
+          <strong>{data.counts.at_risk_or_off_track}</strong>
         </article>
         <article className="panel metric">
-          <span>Overdue milestones</span>
-          <strong>{data.counts.overdue_milestones}</strong>
+          <span>Overdue actions</span>
+          <strong>{data.counts.overdue_actions}</strong>
         </article>
         <article className="panel metric">
-          <span>Outstanding conditions</span>
-          <strong>{data.counts.outstanding_conditions}</strong>
+          <span>Deadlines in 14 days</span>
+          <strong>{data.counts.deadlines_within_14_days}</strong>
+        </article>
+        <article className="panel metric">
+          <span>Awaiting approval</span>
+          <strong>{data.counts.awaiting_approval}</strong>
+        </article>
+        <article className="panel metric">
+          <span>Attention required</span>
+          <strong>{data.counts.attention_required}</strong>
         </article>
       </section>
 
@@ -77,7 +85,7 @@ async function PortfolioPage({
             <ul className="mt-3 grid gap-2">
               {data.attention.map((item) => (
                 <li key={`${item.subject_type}-${item.subject_id}`}>
-                  <Link href={`/projects/${item.project_id}/${item.subject_type === "condition" ? "conditions" : "programme"}`}>
+                  <Link href={attentionHref(item)}>
                     <span className={`badge ${tone(item.kind)}`}>{attentionLabel[item.kind] ?? item.kind}</span>{" "}
                     {item.project_name}: {item.label}
                   </Link>
@@ -105,7 +113,7 @@ async function PortfolioPage({
           </select>
         </label>
         <label className="field">
-          Health
+          Project health
           <select name="health" defaultValue={one(params.health)}>
             <option value="">Any</option>
             {Object.entries(healthLabel).map(([value, label]) => (
@@ -153,7 +161,7 @@ async function PortfolioPage({
                   <th>Project</th>
                   <th>Owner</th>
                   <th>Status</th>
-                  <th>Health</th>
+                  <th>Project health</th>
                   <th>Next milestone</th>
                   <th>Conditions</th>
                   <th>Updated</th>

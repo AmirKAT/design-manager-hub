@@ -26,7 +26,9 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
           <h1 className="text-4xl">{project.name}</h1>
           <p className="mt-2 flex flex-wrap gap-2">
             <span className="badge">{projectStatus[project.status]}</span>
-            <span className={`badge ${tone(project.health)}`}>{healthLabel[project.health]}</span>
+            <span className={`badge ${tone(project.health)}`}>
+              Project health: {healthLabel[project.health]}
+            </span>
           </p>
           {project.health_reason ? <p className="mt-2 max-w-2xl">{project.health_reason}</p> : null}
         </div>
@@ -46,12 +48,12 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/projects/${id}/programme`}>Open the register</Link>
           </section>
           <section className="panel p-4">
-            <h2 className="font-semibold">Conditions</h2>
+            <h2 className="font-semibold">Planning conditions</h2>
             <p className="mt-2">
               {data.conditions.outstanding} outstanding of {data.conditions.total}. {data.conditions.overdue} overdue.{" "}
               {data.conditions.discharged} discharged.
             </p>
-            <Link href={`/projects/${id}/conditions`}>Open conditions</Link>
+            <Link href={`/projects/${id}/conditions`}>Open planning conditions</Link>
           </section>
           <section className="panel p-4">
             <h2 className="font-semibold">Recent notes</h2>
