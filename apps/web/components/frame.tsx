@@ -1,53 +1,29 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
-import { SignOutButton } from "./actions";
-import { WorkspaceNav } from "./nav";
+import { HqHeader } from "./hq-header";
+import { HqNav } from "./hq-nav";
 
 export function WorkspaceFrame({
-  name,
-  workspaceName,
+  today,
+  lastOpened,
+  attention,
   children,
 }: {
-  name: string;
-  workspaceName: string;
+  today: string;
+  lastOpened: string | null;
+  attention: boolean;
   children: ReactNode;
 }) {
-  const path = usePathname();
-  if (path === "/") {
-    return (
-      <div className="hq-app">
-        <a className="skip-link" href="#content">
-          Skip to content
-        </a>
-        <div id="content">{children}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="shell">
+    <div className="hq-app">
       <a className="skip-link" href="#content">
         Skip to content
       </a>
-      <nav className="nav" aria-label="Workspace">
-        <div>
-          <p className="wordmark">
-            Design Manager
-            <br />
-            Hub
-          </p>
-          <p className="mt-3 text-sm text-[#cfc6ba]">{workspaceName}</p>
-        </div>
-        <WorkspaceNav />
-        <div className="mt-auto grid gap-3 text-sm">
-          <p className="px-1 text-[#cfc6ba]">{name}</p>
-          <SignOutButton />
-        </div>
-      </nav>
-      <div id="content" className="main">
-        {children}
+      <div className="hq-centre">
+        <HqHeader today={today} lastOpened={lastOpened} attention={attention} />
+        <HqNav />
+        <div id="content">{children}</div>
       </div>
     </div>
   );

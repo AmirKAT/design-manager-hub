@@ -58,13 +58,6 @@ function hqStatus(project: Project): { label: string; tone: string } {
   return { label: (projectStatus[project.status] ?? project.status).toUpperCase(), tone: "plan" };
 }
 
-const tabs = [
-  ["projects", "My projects"],
-  ["construction", "Construction"],
-  ["design", "Design news"],
-  ["regulations", "Building regulations"],
-] as const;
-
 export default function Page({
   searchParams,
 }: {
@@ -110,64 +103,13 @@ async function Home({
   }
 
   return (
-    <div className="hq">
-      <div className="hq-side hq-side-left" role="img" aria-label="Brick facade with autumn leaves" />
-      <div className="hq-centre">
-        <header className="hq-header">
-          <div className="hq-brand">
-            <HouseMark />
-            <p className="hq-wordmark">
-              Design
-              <br />
-              Manager <span>HQ</span>
-            </p>
-          </div>
-          <div className="hq-date">
-            <p>{longDate(data.today)}</p>
-            <p>{data.last_opened_on ? `Last opened: ${longDate(data.last_opened_on, false)}` : "Last opened: today"}</p>
-          </div>
-          <div className="hq-tools">
-            <form className="hq-search" method="get" role="search">
-              {tab !== "projects" ? <input type="hidden" name="tab" value={tab} /> : null}
-              <label>
-                <span className="sr-only">Search</span>
-                <input name="q" defaultValue={one(params.q)} placeholder="Search" />
-              </label>
-              <button type="submit" aria-label="Search">
-                <SearchMark />
-              </button>
-            </form>
-            <Link className="hq-bell" href="#your-attention" aria-label="Your attention">
-              <BellMark />
-              {data.attention.length > 0 ? <span /> : null}
-            </Link>
-            <Link className="hq-avatar" href="/settings" aria-label="Account">
-              DM
-            </Link>
-          </div>
-        </header>
-
+    <>
         <div className="hq-hello">
           <h1>
             {greeting(data.timezone)}
             <span>Welcome back.</span>
           </h1>
         </div>
-
-        <nav className="hq-tabs" aria-label="Workspace">
-          {tabs.map(([id, label]) => {
-            const next = new URLSearchParams(hidden);
-            next.delete("tab");
-            if (id !== "projects") next.set("tab", id);
-            const href = next.toString() ? `/?${next.toString()}` : "/";
-            const current = tab === id || (id === "projects" && !tabs.some(([value]) => value === tab));
-            return (
-              <Link key={id} href={href} aria-current={current && tab === id ? "page" : undefined}>
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
 
         <div className="hq-body">
           <div className="hq-primary">
@@ -245,16 +187,11 @@ async function Home({
                     </p>
                   ) : (
                     <ol>
-                      {projects.map((project, index) => {
+                      {projects.map((project) => {
                         const status = hqStatus(project);
                         return (
                           <li key={project.id}>
                             <Link href={`/projects/${project.id}`}>
-                              <span
-                                className="hq-thumb"
-                                style={{ backgroundPosition: `${(index * 28) % 80}% ${(index * 17) % 70}%` }}
-                                aria-hidden
-                              />
                               <span className="hq-project-copy">
                                 <strong>{project.name}</strong>
                                 <span>{summary(project)}</span>
@@ -323,9 +260,7 @@ async function Home({
 
           <AttentionList items={data.attention} />
         </div>
-      </div>
-      <div className="hq-side hq-side-right" role="img" aria-label="Timber slats" />
-    </div>
+    </>
   );
 }
 
@@ -385,31 +320,5 @@ function AttentionList({ items }: { items: Attention[] }) {
         ))}
       </ul>
     </aside>
-  );
-}
-
-function HouseMark() {
-  return (
-    <svg className="hq-house" viewBox="0 0 36 36" aria-hidden>
-      <path d="M6 16.5 18 6l12 10.5V30H22V20h-8v10H6Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-function SearchMark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-function BellMark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
   );
 }

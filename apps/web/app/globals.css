@@ -1,19 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f1eb;
-  --foreground: #1c1915;
-  --muted: #6d665e;
-  --line: #e3dbd0;
-  --surface: #fffcf8;
-  --accent: #1b463f;
+  --background: #f6f1e8;
+  --foreground: #1d2430;
+  --muted: #8a8176;
+  --line: #e4dcd0;
+  --surface: #fbf7f2;
+  --accent: #243044;
   --accent-ink: #f7f3ec;
-  --danger: #8c2f2c;
-  --warning: #8a5814;
-  --good: #1c6844;
-  --focus: #1b463f;
-  --ink: #141716;
-  --shadow: 0 1px 1px rgba(28, 25, 21, 0.04), 0 10px 28px rgba(28, 25, 21, 0.05);
+  --danger: #a24b32;
+  --warning: #b0893e;
+  --good: #3d6b45;
+  --focus: #243044;
+  --ink: #1d2430;
+  --shadow: 0 1px 1px rgba(29, 36, 48, 0.04), 0 10px 28px rgba(29, 36, 48, 0.05);
 }
 
 @theme inline {
@@ -268,7 +268,7 @@ table.data a:hover,
 .field textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(27, 70, 63, 0.14);
+  box-shadow: 0 0 0 3px rgba(36, 48, 68, 0.14);
 }
 
 .button {
@@ -287,7 +287,7 @@ table.data a:hover,
 }
 
 .button:hover {
-  background: #143832;
+  background: #1a2636;
 }
 
 .button.secondary {
@@ -302,18 +302,22 @@ table.data a:hover,
 
 .subnav {
   display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  overflow: visible;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 1.4rem;
+  margin: 1.15rem 0 1.4rem;
 }
 
 .subnav a {
-  padding: 0.55rem 0.75rem;
-  color: var(--muted);
+  padding: 0.55rem 0.85rem 0.7rem;
+  color: #6d655c;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   text-decoration: none;
-  white-space: nowrap;
-  border-radius: 0.55rem 0.55rem 0 0;
+  border-radius: 0.35rem 0.35rem 0 0;
 }
 
 .subnav a:hover {
@@ -321,9 +325,11 @@ table.data a:hover,
 }
 
 .subnav a[aria-current="page"] {
-  color: var(--foreground);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--accent);
+  margin-bottom: -1px;
+  background: #a35a3c;
+  color: #fffaf4;
+  font-weight: 650;
+  box-shadow: none;
 }
 
 .stack {
@@ -331,15 +337,29 @@ table.data a:hover,
   gap: 1.1rem;
 }
 
-.main a:not(.button) {
+.main a:not(.button),
+#content {
+  margin-top: 1.35rem;
+}
+
+#content a:not(.button) {
   color: var(--accent);
-  text-decoration-color: rgba(27, 70, 63, 0.35);
+  text-decoration-color: rgba(36, 48, 68, 0.35);
   text-underline-offset: 0.18em;
 }
 
 .main table.data a,
 .main .cards a,
-.main .subnav a {
+.main .subnav a,
+#content table.data a,
+#content .cards a,
+#content .subnav a,
+#content .entry-grid a,
+#content .hq-projects a,
+#content .hq-projects-head a,
+#content .hq-attention a,
+#content .hq-updates a,
+#content .hq-regs a {
   color: inherit;
   text-decoration: none;
 }
@@ -446,11 +466,6 @@ table.data a:hover,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .subnav {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
   .entry-grid {
     grid-template-columns: 1fr;
   }
@@ -506,25 +521,11 @@ table.data a:hover,
   padding: 2rem;
 }
 
+.hq-app,
 .hq {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, 12vw) minmax(0, 1fr) minmax(4.5rem, 7vw);
   min-height: 100vh;
   background: #f6f1e8;
   color: #1d2430;
-}
-
-.hq-side {
-  background-position: center;
-  background-size: cover;
-}
-
-.hq-side-left {
-  background-image: url("/hq/side-left.jpg");
-}
-
-.hq-side-right {
-  background-image: url("/hq/side-right.jpg");
 }
 
 .hq-centre {
@@ -544,6 +545,8 @@ table.data a:hover,
   display: flex;
   align-items: center;
   gap: 0.7rem;
+  color: inherit;
+  text-decoration: none;
 }
 
 .hq-house {
@@ -811,20 +814,12 @@ table.data a:hover,
 
 .hq-projects li > a {
   display: grid;
-  grid-template-columns: 4.4rem minmax(0, 1.3fr) minmax(7rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(7rem, 1fr) auto;
   gap: 0.85rem;
   align-items: center;
   padding: 0.75rem 0;
   color: inherit;
   text-decoration: none;
-}
-
-.hq-thumb {
-  width: 4.4rem;
-  height: 3.1rem;
-  background-image: url("/hq/side-left.jpg");
-  background-size: 180%;
-  border-radius: 0.15rem;
 }
 
 .hq-project-copy {
@@ -1022,14 +1017,6 @@ table.data a:hover,
   .hq-attention {
     min-width: 0;
     max-width: 100%;
-  }
-
-  .hq {
-    grid-template-columns: 1fr;
-  }
-
-  .hq-side {
-    min-height: 6.5rem;
   }
 
   .hq-centre {

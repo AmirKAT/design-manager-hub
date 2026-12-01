@@ -31,36 +31,3 @@ export function ProjectNav({ id }: { id: string }) {
     </nav>
   );
 }
-
-export function WorkspaceNav() {
-  const path = usePathname();
-  return (
-    <ul className="grid gap-2 text-sm">
-      <li>
-        <Link href="/" aria-current={path === "/" ? "page" : undefined}>
-          Home
-        </Link>
-      </li>
-      <li>
-        <Link href="/news" aria-current={path.startsWith("/news") ? "page" : undefined}>
-          Construction news
-        </Link>
-      </li>
-      <li>
-        <Link href="/building-regulations" aria-current={path.startsWith("/building-regulations") ? "page" : undefined}>
-          Building regulations
-        </Link>
-      </li>
-      <li>
-        <Link href="/actions" aria-current={path === "/actions" ? "page" : undefined}>
-          Actions
-        </Link>
-      </li>
-      <li>
-        <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined}>
-          Settings
-        </Link>
-      </li>
-    </ul>
-  );
-}
