@@ -863,6 +863,94 @@ pub async fn list_notes(
     }))
 }
 
+#[derive(Deserialize)]
+pub struct NotesImport {
+    pub text: String,
+}
+
+pub async fn import_notes(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(project_id): Path<Uuid>,
+    Json(body): Json<NotesImport>,
+) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+    let user = current_user(&state, &headers).await?;
+    let access = project_access(&state, user.id, project_id).await?;
+    require_write(&access)?;
+    let notes = split_notes_document(&body.text)?;
+    let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
+    for (title, text) in &notes {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "insert into project_notes (
+                id, workspace_id, project_id, title, body, category, author_id
+             ) values ($1,$2,$3,$4,$5,'general',$6)",
+        )
+        .bind(id)
+        .bind(access.workspace_id)
+        .bind(project_id)
+        .bind(title)
+        .bind(text)
+        .bind(user.id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::database())?;
+    }
+    let created = notes.len();
+    record_activity(
+        &mut tx,
+        access.workspace_id,
+        project_id,
+        user.id,
+        &format!("Imported {created} notes from a document."),
+        "note",
+        None,
+    )
+    .await?;
+    tx.commit().await.map_err(|_| ApiError::database())?;
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::json!({ "created": created })),
+    ))
+}
+
+pub(crate) fn split_notes_document(text: &str) -> Result<Vec<(Option<String>, String)>, ApiError> {
+    if text.trim().is_empty() {
+        return Err(ApiError::invalid("The notes document is empty."));
+    }
+    if text.len() > 200_000 {
+        return Err(ApiError::invalid("The notes document is too long."));
+    }
+    let mut notes = Vec::new();
+    for block in text.replace("\r\n", "\n").split("\n\n") {
+        let block = block.trim();
+        if block.is_empty() {
+            continue;
+        }
+        if block.chars().count() > 8_000 {
+            return Err(ApiError::invalid(
+                "One of the notes is longer than 8,000 characters.",
+            ));
+        }
+        let (title, body) = match block.split_once('\n') {
+            Some((first, rest))
+                if first.trim().chars().count() <= 80 && !rest.trim().is_empty() =>
+            {
+                (Some(first.trim().to_string()), rest.trim().to_string())
+            }
+            _ => (None, block.to_string()),
+        };
+        notes.push((title, body));
+        if notes.len() > 80 {
+            return Err(ApiError::invalid("A document can add at most 80 notes."));
+        }
+    }
+    if notes.is_empty() {
+        return Err(ApiError::invalid("The notes document is empty."));
+    }
+    Ok(notes)
+}
+
 pub async fn create_note(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1421,4 +1509,22 @@ async fn programme_id(
     .await
     .map_err(|_| ApiError::database())?
     .ok_or_else(ApiError::not_found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_notes_document;
+
+    #[test]
+    fn a_notes_document_becomes_separate_notes() {
+        let notes = split_notes_document(
+            "Site visit\nThe brick sample is still outstanding.\n\nClient wants the gate moved.",
+        )
+        .expect("document");
+        assert_eq!(notes.len(), 2);
+        assert_eq!(notes[0].0.as_deref(), Some("Site visit"));
+        assert!(notes[0].1.contains("brick sample"));
+        assert_eq!(notes[1].0, None);
+        assert_eq!(notes[1].1, "Client wants the gate moved.");
+    }
 }

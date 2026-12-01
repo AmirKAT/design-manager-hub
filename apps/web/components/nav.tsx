@@ -38,7 +38,17 @@ export function WorkspaceNav() {
     <ul className="grid gap-2 text-sm">
       <li>
         <Link href="/" aria-current={path === "/" ? "page" : undefined}>
-          Portfolio
+          Home
+        </Link>
+      </li>
+      <li>
+        <Link href="/news" aria-current={path.startsWith("/news") ? "page" : undefined}>
+          Construction news
+        </Link>
+      </li>
+      <li>
+        <Link href="/building-regulations" aria-current={path.startsWith("/building-regulations") ? "page" : undefined}>
+          Building regulations
         </Link>
       </li>
       <li>

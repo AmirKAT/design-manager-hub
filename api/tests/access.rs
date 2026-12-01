@@ -429,3 +429,88 @@ async fn actions_stay_inside_the_project_and_reach_the_portfolio() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{hidden}");
 }
+
+#[tokio::test]
+async fn a_notes_document_fills_the_project_and_more_notes_can_follow() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let db = PgPoolOptions::new().connect(&url).await.unwrap();
+    dmh_api::migrate(&db).await.unwrap();
+    let email = format!("notes-{}@example.com", Uuid::now_v7());
+    let user_id = Uuid::now_v7();
+    let workspace_id = Uuid::now_v7();
+    sqlx::query("insert into users (id, email, name) values ($1, $2, 'Owner')")
+        .bind(user_id)
+        .bind(&email)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("insert into workspaces (id, name) values ($1, 'Studio')")
+        .bind(workspace_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner')",
+    )
+    .bind(workspace_id)
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let token = sign_in(
+        db.clone(),
+        router(state(db.clone(), &email)).unwrap(),
+        &email,
+    )
+    .await;
+    let app = || router(state(db.clone(), &email)).unwrap();
+    let (status, created) = call(
+        app(),
+        "POST",
+        "/api/v1/projects",
+        Some(&token),
+        Some(r#"{"name":"Beechwood West"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let project_id = created["id"].as_str().unwrap();
+    let (status, imported) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/notes/import"),
+        Some(&token),
+        Some(r#"{"text":"Site visit\nBrick sample outstanding.\n\nMove the gate."}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{imported}");
+    assert_eq!(imported["created"], 2);
+    let (status, added) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/notes"),
+        Some(&token),
+        Some(r#"{"title":"Follow up","body":"Call the planner","category":"general"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{added}");
+    let (status, notes) = call(
+        app(),
+        "GET",
+        &format!("/api/v1/projects/{project_id}/notes"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(notes["notes"].as_array().unwrap().len(), 3);
+    let (status, regs) = call(
+        app(),
+        "GET",
+        "/api/v1/building-regulations",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(regs["parts"].as_array().unwrap().len() >= 19);
+}

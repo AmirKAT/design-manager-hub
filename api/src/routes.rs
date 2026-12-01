@@ -20,8 +20,12 @@ use crate::projects::{
 };
 use crate::records::{
     create_condition, create_milestone, create_note, create_submission, delete_note,
-    download_document, import_csv, list_activity, list_conditions, list_notes, programme,
-    update_condition, update_milestone, upload_evidence, upload_programme,
+    download_document, import_csv, import_notes, list_activity, list_conditions, list_notes,
+    programme, update_condition, update_milestone, upload_evidence, upload_programme,
+};
+use crate::reference::{
+    create_construction_update, list_building_regs, list_construction_updates,
+    save_building_reg_note,
 };
 use crate::state::AppState;
 
@@ -49,6 +53,15 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
         )
         .route("/api/v1/invitations", post(create_invitation))
         .route("/api/v1/actions", get(list_workspace_actions))
+        .route(
+            "/api/v1/construction-updates",
+            get(list_construction_updates).post(create_construction_update),
+        )
+        .route("/api/v1/building-regulations", get(list_building_regs))
+        .route(
+            "/api/v1/building-regulations/{code}",
+            axum::routing::patch(save_building_reg_note),
+        )
         .route("/api/v1/portfolio", get(portfolio))
         .route("/api/v1/projects", post(create_project))
         .route(
@@ -86,6 +99,7 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
             "/api/v1/projects/{id}/notes",
             get(list_notes).post(create_note),
         )
+        .route("/api/v1/projects/{id}/notes/import", post(import_notes))
         .route(
             "/api/v1/projects/{id}/notes/{note_id}",
             axum::routing::delete(delete_note),

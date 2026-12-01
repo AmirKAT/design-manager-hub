@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireApi } from "../../lib/api";
 import { attentionHref, attentionLabel, formatDate, formatWhen, healthLabel, projectStatus, tone } from "../../lib/labels";
-import type { Portfolio } from "../../lib/types";
+import type { BuildingRegs, ConstructionUpdates, Portfolio } from "../../lib/types";
 
 function one(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -31,13 +31,17 @@ async function PortfolioPage({
     const value = one(params[key]);
     if (value) query.set(key, value);
   }
-  const data = await requireApi<Portfolio>(`/api/v1/portfolio?${query.toString()}`);
+  const [data, news, regulations] = await Promise.all([
+    requireApi<Portfolio>(`/api/v1/portfolio?${query.toString()}`),
+    requireApi<ConstructionUpdates>("/api/v1/construction-updates"),
+    requireApi<BuildingRegs>("/api/v1/building-regulations"),
+  ]);
 
   return (
     <div className="stack">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl">Portfolio</h1>
+          <h1 className="text-4xl">Home</h1>
           <p className="text-sm text-[var(--muted)]">
             Today is {formatDate(data.today)} in {data.timezone}. Counts cover active projects.
           </p>
@@ -145,16 +149,30 @@ async function PortfolioPage({
         </div>
       </form>
 
-      <section className="panel" aria-labelledby="projects-heading">
-        <h2 id="projects-heading" className="sr-only">
+      <section className="stack" aria-labelledby="projects-heading">
+        <h2 id="projects-heading" className="text-2xl">
           Projects
         </h2>
+        {data.projects.length > 0 ? (
+          <div className="entry-grid">
+            {data.projects.map((project) => (
+              <article key={project.id} className="panel p-4">
+                <Link href={`/projects/${project.id}`}>
+                  <strong>{project.name}</strong>
+                  <span className="text-sm text-[var(--muted)]">
+                    {projectStatus[project.status]} · {healthLabel[project.health]}
+                  </span>
+                </Link>
+              </article>
+            ))}
+          </div>
+        ) : null}
         {data.projects.length === 0 ? (
-          <p className="p-6 text-[var(--muted)]">
-            No projects match. <Link href="/projects/new">Create a project</Link> to start the register.
+          <p className="panel p-6 text-[var(--muted)]">
+            No projects match. <Link href="/projects/new">Create a project</Link>, for example Beechwood West, to open its dashboard.
           </p>
         ) : (
-          <>
+          <div className="panel">
             <table className="data">
               <thead>
                 <tr>
@@ -206,9 +224,46 @@ async function PortfolioPage({
                 </article>
               ))}
             </div>
-          </>
+          </div>
         )}
       </section>
+
+      <div className="entry-grid">
+        <section className="panel p-4" aria-labelledby="news-heading">
+          <h2 id="news-heading" className="text-2xl">
+            Construction news
+          </h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Updates on new UK construction laws and regulations. This sits outside the project list.
+          </p>
+          {news.updates.length === 0 ? (
+            <p className="mt-3">No updates yet.</p>
+          ) : (
+            <ul className="mt-3 grid gap-2">
+              {news.updates.slice(0, 3).map((update) => (
+                <li key={update.id}>
+                  <Link href="/news">{update.title}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3">
+            <Link href="/news">Open construction news</Link>
+          </p>
+        </section>
+        <section className="panel p-4" aria-labelledby="regs-heading">
+          <h2 id="regs-heading" className="text-2xl">
+            Building regulations
+          </h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            An overview of the Approved Documents, with workspace notes on each part.
+          </p>
+          <p className="mt-3">{regulations.parts.length} parts</p>
+          <p className="mt-3">
+            <Link href="/building-regulations">Open building regulations</Link>
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

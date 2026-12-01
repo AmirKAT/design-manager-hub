@@ -204,6 +204,34 @@ export type ProjectDocument = {
   links: { target_type: string; target_id: string }[];
 };
 
+export type ConstructionUpdate = {
+  id: string;
+  title: string;
+  body: string;
+  source_url: string | null;
+  published_on: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ConstructionUpdates = {
+  can_write: boolean;
+  updates: ConstructionUpdate[];
+};
+
+export type BuildingRegPart = {
+  code: string;
+  title: string;
+  summary: string;
+  note: string | null;
+  note_updated_at: string | null;
+};
+
+export type BuildingRegs = {
+  can_write: boolean;
+  parts: BuildingRegPart[];
+};
+
 export type Workspace = {
   id: string;
   name: string;

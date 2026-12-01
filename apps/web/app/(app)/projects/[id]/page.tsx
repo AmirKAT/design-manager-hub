@@ -35,6 +35,25 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
         {data.can_write ? <ArchiveButton projectId={id} archived={Boolean(project.archived_at)} /> : null}
       </header>
 
+      <nav className="entry-grid" aria-label="Project elements">
+        {(
+          [
+            ["/programme", "Programme"],
+            ["/conditions", "Planning"],
+            ["/building-control", "Building Control"],
+            ["/warranty", "Warranty"],
+            ["/actions", "Actions"],
+            ["/documents", "Documents"],
+            ["/notes", "Notes"],
+            ["/activity", "Activity"],
+          ] as const
+        ).map(([suffix, label]) => (
+          <Link key={suffix} className="panel p-4 font-semibold" href={`/projects/${id}${suffix}`}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <div className="stack">
           <section className="panel p-4">
