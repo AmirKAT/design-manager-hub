@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { HomePanels } from "../../components/home-tab";
+import { ConstructionFeed } from "../../components/construction-feed";
+import { HomePanels, InstantLink } from "../../components/home-tab";
 import { requireApi } from "../../lib/api";
-import { constructionHeadlines, type PublicHeadline } from "../../lib/gov-news";
 import { attentionHref, healthLabel, projectStatus } from "../../lib/labels";
 import type { Attention, BuildingRegs, ConstructionUpdates, Portfolio, Project } from "../../lib/types";
 
@@ -115,11 +114,7 @@ async function Home({
           <Projects params={params} />
         </Suspense>
       }
-      construction={
-        <Suspense fallback={<p className="hq-loading">Loading construction news.</p>}>
-          <ConstructionPanel />
-        </Suspense>
-      }
+      construction={<ConstructionFeed />}
       design={
         <Suspense fallback={<p className="hq-loading">Loading design news.</p>}>
           <DesignPanel />
@@ -207,17 +202,26 @@ async function Projects({ params }: { params: Record<string, string | string[] |
         <div className="hq-projects-head">
           <h2 id="projects-heading">Projects</h2>
           <p>
-            <Link href="/projects/new">New project</Link>
+            <InstantLink href="/projects/new" label="New project">
+              New project
+            </InstantLink>
             {data.projects.length > 4 && !showAll ? (
-              <Link href={`/?${new URLSearchParams({ ...Object.fromEntries(hidden), all: "1" }).toString()}`}>
+              <InstantLink
+                href={`/?${new URLSearchParams({ ...Object.fromEntries(hidden), all: "1" }).toString()}`}
+                label="View all"
+              >
                 View all
-              </Link>
+              </InstantLink>
             ) : null}
           </p>
         </div>
         {projects.length === 0 ? (
           <p className="hq-empty">
-            No projects match. <Link href="/projects/new">Create a project</Link> to open its dashboard.
+            No projects match.{" "}
+            <InstantLink href="/projects/new" label="New project">
+              Create a project
+            </InstantLink>{" "}
+            to open its dashboard.
           </p>
         ) : (
           <ol>
@@ -225,7 +229,7 @@ async function Projects({ params }: { params: Record<string, string | string[] |
               const status = hqStatus(project);
               return (
                 <li key={project.id}>
-                  <Link href={`/projects/${project.id}`}>
+                  <InstantLink href={`/projects/${project.id}`} label={project.name}>
                     <span className="hq-project-copy">
                       <strong>{project.name}</strong>
                       <span>{summary(project)}</span>
@@ -237,7 +241,7 @@ async function Projects({ params }: { params: Record<string, string | string[] |
                       <span>{project.progress}%</span>
                     </span>
                     <span className={`hq-pill ${status.tone}`}>{status.label}</span>
-                  </Link>
+                  </InstantLink>
                 </li>
               );
             })}
@@ -292,56 +296,6 @@ async function Projects({ params }: { params: Record<string, string | string[] |
   );
 }
 
-async function ConstructionPanel() {
-  const [headlines, news] = await Promise.all([
-    constructionHeadlines().catch(() => null),
-    requireApi<ConstructionUpdates>("/api/v1/construction-updates"),
-  ]);
-  const saved = news.updates.filter((item) => item.channel !== "design");
-  return (
-    <section aria-labelledby="construction-heading">
-      <div className="hq-projects-head">
-        <h2 id="construction-heading" className="hq-kicker">
-          Construction
-        </h2>
-        <p>
-          <Link href="/news">Add an update</Link>
-        </p>
-      </div>
-      <p className="hq-empty">Latest from GOV.UK on building safety and planning.</p>
-      {headlines === null ? (
-        <p className="hq-empty">Live GOV.UK news is unavailable right now.</p>
-      ) : headlines.length === 0 ? (
-        <p className="hq-empty">No GOV.UK headlines right now.</p>
-      ) : (
-        <ol className="hq-updates">
-          {headlines.map((item) => (
-            <li key={item.id}>
-              <Headline item={item} />
-            </li>
-          ))}
-        </ol>
-      )}
-      {saved.length > 0 ? (
-        <UpdateList title="Saved in this workspace" empty="" items={saved} />
-      ) : null}
-    </section>
-  );
-}
-
-function Headline({ item }: { item: PublicHeadline }) {
-  return (
-    <a href={item.href}>
-      <strong>{item.title}</strong>
-      <span>
-        {item.source}
-        {item.updated ? ` · ${longDate(item.updated)}` : ""}
-      </span>
-      {item.summary ? <p>{item.summary}</p> : null}
-    </a>
-  );
-}
-
 async function DesignPanel() {
   const news = await requireApi<ConstructionUpdates>("/api/v1/construction-updates");
   return (
@@ -363,10 +317,13 @@ async function RegulationsPanel() {
       <ol className="hq-regs">
         {regulations.parts.map((part) => (
           <li key={part.code}>
-            <Link href={`/building-regulations#part-${part.code}`}>
+            <InstantLink
+              href={`/building-regulations#part-${part.code}`}
+              label={part.code === "7" ? "Regulation 7" : `Part ${part.code}`}
+            >
               <strong>{part.code === "7" ? "Regulation 7" : `Part ${part.code}`}</strong>
               <span>{part.title}</span>
-            </Link>
+            </InstantLink>
             {part.note ? <p>{part.note}</p> : null}
           </li>
         ))}
@@ -396,17 +353,19 @@ function UpdateList({
           {title}
         </h2>
         <p>
-          <Link href="/news">Add an update</Link>
+          <InstantLink href="/news" label="Add an update">
+            Add an update
+          </InstantLink>
         </p>
       </div>
       {items.length === 0 ? <p className="hq-empty">{empty}</p> : null}
       <ol className="hq-updates">
         {items.map((item) => (
           <li key={item.id}>
-            <Link href="/news">
+            <InstantLink href="/news" label={item.title}>
               <strong>{item.title}</strong>
               <span>{item.published_on ? longDate(item.published_on) : "No date"}</span>
-            </Link>
+            </InstantLink>
             <p>{item.body}</p>
           </li>
         ))}
@@ -424,14 +383,14 @@ function AttentionList({ items }: { items: Attention[] }) {
       <ul>
         {items.slice(0, 8).map((item) => (
           <li key={`${item.subject_type}-${item.subject_id}`}>
-            <Link href={attentionHref(item)}>
+            <InstantLink href={attentionHref(item)} label={item.project_name}>
               <span className="hq-check" aria-hidden />
               <span>
                 <strong>{item.project_name}</strong>
                 {item.label}
                 {item.due_on ? <em>Due: {shortDue(item.due_on)}</em> : null}
               </span>
-            </Link>
+            </InstantLink>
           </li>
         ))}
       </ul>

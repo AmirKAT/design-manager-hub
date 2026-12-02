@@ -1,4 +1,4 @@
-import { SignOutButton } from "../../components/actions";
+import { SignOutButton } from "../../components/sign-out-button";
 import { WorkspaceFrame } from "../../components/frame";
 import { HqHeader } from "../../components/hq-header";
 import { requireApi } from "../../lib/api";
@@ -9,7 +9,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 }
 
 async function WorkspaceHeader() {
-  const me = await requireApi<Me>("/api/v1/me");
+  const mePromise = requireApi<Me>("/api/v1/me");
+  const portfolioPromise = requireApi<Portfolio>("/api/v1/portfolio");
+  const me = await mePromise;
   if (!me.workspace) {
     return (
       <>
@@ -23,7 +25,7 @@ async function WorkspaceHeader() {
     );
   }
 
-  const portfolio = await requireApi<Portfolio>("/api/v1/portfolio");
+  const portfolio = await portfolioPromise;
   return (
     <HqHeader today={portfolio.today} lastOpened={portfolio.last_opened_on} attention={portfolio.attention.length > 0} />
   );

@@ -6,7 +6,14 @@ import type { Workspace } from "../../../lib/types";
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<p>Loading settings.</p>}>
+    <Suspense
+      fallback={
+        <div className="stack max-w-3xl">
+          <h1 className="text-4xl">Settings</h1>
+          <p className="hq-loading">Opening.</p>
+        </div>
+      }
+    >
       <Settings />
     </Suspense>
   );

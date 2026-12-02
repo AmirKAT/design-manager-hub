@@ -1,7 +1,8 @@
 import { Suspense, type ReactNode } from "react";
-import { HomeTabPathReset, HomeTabProvider } from "./home-tab";
+import { HomeTabProvider } from "./home-tab";
 import { HqHeader } from "./hq-header";
-import { HqNav } from "./hq-nav";
+import { HqNav, HqNavFallback } from "./hq-nav";
+import { InstantContent } from "./pending-screen";
 
 export function WorkspaceFrame({ header, children }: { header: ReactNode; children: ReactNode }) {
   return (
@@ -12,11 +13,10 @@ export function WorkspaceFrame({ header, children }: { header: ReactNode; childr
         </a>
         <div className="hq-centre">
           <Suspense fallback={<HqHeader today="" signedIn />}>{header}</Suspense>
-          <Suspense fallback={<nav className="hq-tabs" aria-label="Workspace" />}>
-            <HomeTabPathReset />
+          <Suspense fallback={<HqNavFallback />}>
             <HqNav />
           </Suspense>
-          <div id="content">{children}</div>
+          <InstantContent>{children}</InstantContent>
         </div>
       </div>
     </HomeTabProvider>

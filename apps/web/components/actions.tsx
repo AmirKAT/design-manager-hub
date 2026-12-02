@@ -20,6 +20,8 @@ export function SignInForm() {
   return (
     <form
       className="stack"
+      method="post"
+      action="/sign-in"
       aria-busy={pending}
       onSubmit={(event) => {
         event.preventDefault();
@@ -62,22 +64,7 @@ export function SignInForm() {
   );
 }
 
-export function SignOutButton() {
-  return (
-    <button
-      className="button secondary"
-      type="button"
-      onClick={async () => {
-        await fetch("/api/v1/auth/session", { method: "DELETE", credentials: "same-origin" });
-        // The session cookie was just cleared, so the next page has to be a full load.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/sign-in");
-      }}
-    >
-      Sign out
-    </button>
-  );
-}
+export { SignOutButton } from "./sign-out-button";
 
 export function ProjectForm({
   projectId,

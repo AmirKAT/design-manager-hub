@@ -1,16 +1,30 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+
+export type PendingNav = { href: string; label: string; projectId?: string };
 
 const HomeTabContext = createContext<{
   tab: string | null;
   select: (tab: string) => void;
   reset: () => void;
+  pending: PendingNav | null;
+  begin: (href: string, label: string) => void;
+  clearPending: () => void;
 } | null>(null);
 
+function projectIdFrom(href: string): string | undefined {
+  const id = href.split("?")[0]?.match(/^\/projects\/([^/]+)/)?.[1];
+  return id && id !== "new" ? id : undefined;
+}
+
 export function HomeTabProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [tab, setTab] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingNav | null>(null);
 
   const select = useCallback((next: string) => {
     setTab(next);
@@ -22,27 +36,83 @@ export function HomeTabProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reset = useCallback(() => setTab(null), []);
+  const clearPending = useCallback(() => setPending(null), []);
+
+  const begin = useCallback(
+    (href: string, label: string) => {
+      const path = href.split("?")[0] || "/";
+      const tabParam = path === "/" ? new URL(href, "http://localhost").searchParams.get("tab") : null;
+      flushSync(() => {
+        if (path === "/") setTab(tabParam || "projects");
+        setPending({ href, label, projectId: projectIdFrom(href) });
+      });
+      router.push(href);
+    },
+    [router],
+  );
 
   useEffect(() => {
     const onPop = () => {
       const next = new URLSearchParams(window.location.search).get("tab") || "projects";
       setTab(next);
+      setPending(null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const value = useMemo(() => ({ tab, select, reset }), [tab, select, reset]);
+  const value = useMemo(
+    () => ({ tab, select, reset, pending, begin, clearPending }),
+    [tab, select, reset, pending, begin, clearPending],
+  );
   return <HomeTabContext.Provider value={value}>{children}</HomeTabContext.Provider>;
 }
 
 export function HomeTabPathReset() {
   const pathname = usePathname();
-  const reset = useContext(HomeTabContext)?.reset;
+  const context = useContext(HomeTabContext);
   useEffect(() => {
-    reset?.();
-  }, [pathname, reset]);
+    const pendingPath = context?.pending?.href.split("?")[0];
+    if (pendingPath && pendingPath === pathname) context?.clearPending();
+  }, [pathname, context]);
   return null;
+}
+
+export function usePendingNav() {
+  return useContext(HomeTabContext)?.pending ?? null;
+}
+
+export function useBeginNavigation() {
+  return useContext(HomeTabContext)?.begin;
+}
+
+export function InstantLink({
+  href,
+  label,
+  className,
+  children,
+  ...rest
+}: {
+  href: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+} & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick" | "children">) {
+  const begin = useBeginNavigation();
+  return (
+    <Link
+      href={href}
+      className={className}
+      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        begin?.(href, label);
+      }}
+      {...rest}
+    >
+      {children}
+    </Link>
+  );
 }
 
 export function useHomeTabSelect() {

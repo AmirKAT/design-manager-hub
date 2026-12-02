@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SignOutButton } from "./actions";
+import { InstantLink } from "./home-tab";
+import { SignOutButton } from "./sign-out-button";
 
 export function formatWorkspaceDate(value: string | null | undefined, withWeekday = true): string {
   if (!value) return "";
@@ -26,14 +27,25 @@ export function HqHeader({
 }) {
   return (
     <header className="hq-header">
-      <Link className="hq-brand" href={signedIn ? "/" : "/sign-in"}>
-        <HouseMark />
-        <p className="hq-wordmark">
-          Design
-          <br />
-          Manager <span>HQ</span>
-        </p>
-      </Link>
+      {signedIn ? (
+        <InstantLink className="hq-brand" href="/" label="Home">
+          <HouseMark />
+          <p className="hq-wordmark">
+            Design
+            <br />
+            Manager <span>HQ</span>
+          </p>
+        </InstantLink>
+      ) : (
+        <Link className="hq-brand" href="/sign-in">
+          <HouseMark />
+          <p className="hq-wordmark">
+            Design
+            <br />
+            Manager <span>HQ</span>
+          </p>
+        </Link>
+      )}
       <div className="hq-date">
         <p>{formatWorkspaceDate(today)}</p>
         {signedIn ? (
@@ -58,9 +70,9 @@ export function HqHeader({
               <BellMark />
               {attention ? <span /> : null}
             </Link>
-            <Link className="hq-avatar" href="/settings" aria-label="Profile">
+            <InstantLink className="hq-avatar" href="/profile" label="Profile" aria-label="Profile">
               DM
-            </Link>
+            </InstantLink>
             <SignOutButton />
           </div>
         </div>

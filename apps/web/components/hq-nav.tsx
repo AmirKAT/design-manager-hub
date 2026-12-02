@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useHomeTab, useHomeTabSelect } from "./home-tab";
+import { useBeginNavigation, useHomeTab, useHomeTabSelect, usePendingNav } from "./home-tab";
 
 const homeTabs = [
   ["projects", "My projects"],
@@ -11,17 +11,14 @@ const homeTabs = [
   ["regulations", "Building regulations"],
 ] as const;
 
-export function HqNav() {
-  const path = usePathname();
-  const params = useSearchParams();
-  const tab = useHomeTab(params.get("tab") || "projects");
-  const select = useHomeTabSelect();
-  const profile = path.startsWith("/settings");
+type Item = { href: string; label: string; current: boolean };
 
+function itemsFor(path: string, tab: string): { profile: boolean; items: Item[] } {
+  const profile = path === "/profile" || path.startsWith("/profile/");
   const items = profile
     ? [
         { href: "/actions", label: "Actions", current: path === "/actions" },
-        { href: "/settings", label: "Settings", current: true },
+        { href: "/settings", label: "Settings", current: path === "/settings" },
       ]
     : [
         ...homeTabs.map(([id, label]) => ({
@@ -35,8 +32,33 @@ export function HqNav() {
               ((path === "/" && tab === "regulations") || path.startsWith("/building-regulations"))),
         })),
         { href: "/actions", label: "Actions", current: path === "/actions" },
-        { href: "/settings", label: "Settings", current: false },
+        { href: "/settings", label: "Settings", current: path === "/settings" },
       ];
+  return { profile, items };
+}
+
+export function HqNavFallback() {
+  const { profile, items } = itemsFor("/", "projects");
+  return (
+    <nav className="hq-tabs" aria-label={profile ? "Account" : "Workspace"}>
+      {items.map((item) => (
+        <Link key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function HqNav() {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const pending = usePendingNav();
+  const path = pending?.href.split("?")[0] || pathname;
+  const tab = useHomeTab(params.get("tab") || "projects");
+  const select = useHomeTabSelect();
+  const begin = useBeginNavigation();
+  const { profile, items } = itemsFor(path, pending?.href.startsWith("/?tab=") ? pending.href.slice(6) : tab);
 
   return (
     <nav className="hq-tabs" aria-label={profile ? "Account" : "Workspace"}>
@@ -47,11 +69,15 @@ export function HqNav() {
             key={item.label}
             href={item.href}
             aria-current={item.current ? "page" : undefined}
-            prefetch={homeTab && path === "/" ? false : undefined}
             onClick={(event) => {
-              if (!homeTab || path !== "/" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              if (homeTab && path === "/") {
+                event.preventDefault();
+                select?.(homeTab);
+                return;
+              }
               event.preventDefault();
-              select?.(homeTab);
+              begin?.(item.href, item.label);
             }}
           >
             {item.label}
