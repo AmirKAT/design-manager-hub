@@ -673,13 +673,18 @@ table.data a:hover,
   font-size: 0.82em;
 }
 
-.hq-hello h1 span::after {
+.hq-hello h1 span::after,
+.hq-hello h1.hq-greet::after {
   content: "";
   display: block;
   width: 2.4rem;
   height: 2px;
   margin-top: 0.45rem;
   background: #c4a06a;
+}
+
+.hq-hello h1.hq-greet {
+  display: block;
 }
 
 .hq-tabs {
@@ -1138,3 +1143,4 @@ table.data a:hover,
     justify-self: start;
   }
 }
+

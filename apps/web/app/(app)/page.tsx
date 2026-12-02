@@ -1,9 +1,12 @@
+import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ConstructionFeed } from "../../components/construction-feed";
-import { HomePanels, InstantLink } from "../../components/home-tab";
+import { HomePanels, InstantLink, RememberGreeting } from "../../components/home-tab";
 import { requireApi } from "../../lib/api";
+import { timeOfDayGreeting } from "../../lib/greeting";
 import { attentionHref, healthLabel, projectStatus } from "../../lib/labels";
-import type { Attention, BuildingRegs, ConstructionUpdates, Portfolio, Project } from "../../lib/types";
+import type { Attention, BuildingRegs, ConstructionUpdates, Me, Portfolio, Project } from "../../lib/types";
 
 function one(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -32,19 +35,6 @@ function shortDue(value: string | null): string | null {
   }).format(date);
 }
 
-function greeting(timezone: string): string {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      hour: "numeric",
-      hourCycle: "h23",
-      timeZone: timezone,
-    }).format(new Date()),
-  );
-  if (hour < 12) return "Good morning.";
-  if (hour < 17) return "Good afternoon.";
-  return "Good evening.";
-}
-
 function summary(project: Project): string {
   return project.description || project.site || project.client_name || project.stage || "No summary yet";
 }
@@ -65,24 +55,17 @@ export default function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<HomeSkeleton />}>
+    <Suspense fallback={null}>
       <Home searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function HomeSkeleton() {
-  return (
-    <>
-      <div className="hq-hello">
-        <h1>
-          Welcome
-          <span>back.</span>
-        </h1>
-      </div>
-      <p className="hq-loading">Loading projects.</p>
-    </>
-  );
+async function workspaceTimezone(): Promise<string> {
+  const saved = (await cookies()).get("dmh_tz")?.value;
+  if (saved) return saved;
+  const me = await requireApi<Me>("/api/v1/me");
+  return me.workspace?.timezone || "UTC";
 }
 
 async function Home({
@@ -90,38 +73,56 @@ async function Home({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await connection();
+  const now = new Date();
   const params = await searchParams;
+  const timezone = await workspaceTimezone();
   const tab = one(params.tab) || "projects";
   return (
     <HomePanels
       initialTab={tab}
-      greeting={
+      greeting={<RememberGreeting text={timeOfDayGreeting(timezone, now)} timezone={timezone} visible />}
+      projects={
         <Suspense
           fallback={
-            <div className="hq-hello">
-              <h1>
-                Welcome
-                <span>back.</span>
-              </h1>
-            </div>
+            <>
+              <section className="hq-overview" aria-label="Overview">
+                <h2>Overview</h2>
+              </section>
+              <section className="hq-projects" aria-label="Projects">
+                <div className="hq-projects-head">
+                  <h2>Projects</h2>
+                </div>
+                <p className="hq-loading">Loading projects.</p>
+              </section>
+            </>
           }
         >
-          <Greeting />
-        </Suspense>
-      }
-      projects={
-        <Suspense fallback={<p className="hq-loading">Loading projects.</p>}>
           <Projects params={params} />
         </Suspense>
       }
       construction={<ConstructionFeed />}
       design={
-        <Suspense fallback={<p className="hq-loading">Loading design news.</p>}>
+        <Suspense
+          fallback={
+            <section aria-label="Design news">
+              <h2 className="hq-kicker">Design news</h2>
+              <p className="hq-loading">Loading design news.</p>
+            </section>
+          }
+        >
           <DesignPanel />
         </Suspense>
       }
       regulations={
-        <Suspense fallback={<p className="hq-loading">Loading building regulations.</p>}>
+        <Suspense
+          fallback={
+            <section aria-label="Building regulations">
+              <h2 className="hq-kicker">Building regulations</h2>
+              <p className="hq-loading">Loading building regulations.</p>
+            </section>
+          }
+        >
           <RegulationsPanel />
         </Suspense>
       }
@@ -137,18 +138,6 @@ async function Home({
         </Suspense>
       }
     />
-  );
-}
-
-async function Greeting() {
-  const data = await requireApi<Portfolio>("/api/v1/portfolio");
-  return (
-    <div className="hq-hello">
-      <h1>
-        {greeting(data.timezone)}
-        <span>Welcome back.</span>
-      </h1>
-    </div>
   );
 }
 

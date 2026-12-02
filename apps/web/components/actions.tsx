@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { timezoneCookie } from "../lib/greeting";
 
 async function send(path: string, init: RequestInit) {
   const response = await fetch(path, { ...init, credentials: "same-origin" });
@@ -36,7 +37,9 @@ export function SignInForm() {
             password: data.get("password"),
           }),
         })
-          .then(() => {
+          .then((payload) => {
+            const timezone = (payload as { workspace?: { timezone?: string } } | null)?.workspace?.timezone;
+            if (timezone) document.cookie = timezoneCookie(timezone);
             // The session cookie was just set, so the next page has to be a full load.
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.assign("/");
@@ -734,11 +737,13 @@ export function WorkspaceForm({ name, timezone }: { name: string; timezone: stri
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         try {
+          const timezone = String(data.get("timezone") ?? "");
           await send("/api/v1/workspace", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: data.get("name"), timezone: data.get("timezone") }),
+            body: JSON.stringify({ name: data.get("name"), timezone }),
           });
+          if (timezone) document.cookie = timezoneCookie(timezone);
           window.location.reload();
         } catch (caught) {
           setError(caught instanceof Error ? caught.message : "The workspace was not saved.");

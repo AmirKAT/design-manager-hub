@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -14,6 +14,8 @@ const HomeTabContext = createContext<{
   pending: PendingNav | null;
   begin: (href: string, label: string) => void;
   clearPending: () => void;
+  greeting: string | null;
+  rememberGreeting: (text: string) => void;
 } | null>(null);
 
 function projectIdFrom(href: string): string | undefined {
@@ -25,6 +27,7 @@ export function HomeTabProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [tab, setTab] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingNav | null>(null);
+  const [greeting, setGreeting] = useState<string | null>(null);
 
   const select = useCallback((next: string) => {
     setTab(next);
@@ -37,6 +40,9 @@ export function HomeTabProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => setTab(null), []);
   const clearPending = useCallback(() => setPending(null), []);
+  const rememberGreeting = useCallback((text: string) => {
+    setGreeting((current) => (current === text ? current : text));
+  }, []);
 
   const begin = useCallback(
     (href: string, label: string) => {
@@ -62,24 +68,44 @@ export function HomeTabProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ tab, select, reset, pending, begin, clearPending }),
-    [tab, select, reset, pending, begin, clearPending],
+    () => ({ tab, select, reset, pending, begin, clearPending, greeting, rememberGreeting }),
+    [tab, select, reset, pending, begin, clearPending, greeting, rememberGreeting],
   );
   return <HomeTabContext.Provider value={value}>{children}</HomeTabContext.Provider>;
 }
 
-export function HomeTabPathReset() {
-  const pathname = usePathname();
-  const context = useContext(HomeTabContext);
+export function RememberGreeting({
+  text,
+  timezone,
+  visible = false,
+}: {
+  text: string;
+  timezone: string;
+  visible?: boolean;
+}) {
+  const remember = useContext(HomeTabContext)?.rememberGreeting;
   useEffect(() => {
-    const pendingPath = context?.pending?.href.split("?")[0];
-    if (pendingPath && pendingPath === pathname) context?.clearPending();
-  }, [pathname, context]);
-  return null;
+    remember?.(text);
+    document.cookie = `dmh_tz=${encodeURIComponent(timezone)}; Path=/; Max-Age=1209600; SameSite=Lax`;
+  }, [text, timezone, remember]);
+  if (!visible) return null;
+  return (
+    <div className="hq-hello">
+      <h1 className="hq-greet">{text}</h1>
+    </div>
+  );
+}
+
+export function useGreeting() {
+  return useContext(HomeTabContext)?.greeting ?? null;
 }
 
 export function usePendingNav() {
   return useContext(HomeTabContext)?.pending ?? null;
+}
+
+export function useClearPending() {
+  return useContext(HomeTabContext)?.clearPending;
 }
 
 export function useBeginNavigation() {
