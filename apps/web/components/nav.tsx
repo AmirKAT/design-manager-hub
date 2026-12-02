@@ -15,8 +15,10 @@ const links = [
   ["/activity", "Activity"],
 ] as const;
 
-export function ProjectNav({ id }: { id: string }) {
+export function ProjectNav() {
   const path = usePathname();
+  const id = path.split("/")[2];
+  if (!id) return null;
   return (
     <nav className="subnav" aria-label="Project">
       {links.map(([suffix, label]) => {

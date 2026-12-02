@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useHomeTab, useHomeTabSelect } from "./home-tab";
 
 const homeTabs = [
   ["projects", "My projects"],
@@ -13,7 +14,8 @@ const homeTabs = [
 export function HqNav() {
   const path = usePathname();
   const params = useSearchParams();
-  const tab = params.get("tab") || "projects";
+  const tab = useHomeTab(params.get("tab") || "projects");
+  const select = useHomeTabSelect();
   const profile = path.startsWith("/settings");
 
   const items = profile
@@ -38,11 +40,24 @@ export function HqNav() {
 
   return (
     <nav className="hq-tabs" aria-label={profile ? "Account" : "Workspace"}>
-      {items.map((item) => (
-        <Link key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>
-          {item.label}
-        </Link>
-      ))}
+      {items.map((item) => {
+        const homeTab = item.href === "/" ? "projects" : item.href.startsWith("/?tab=") ? item.href.slice(6) : null;
+        return (
+          <Link
+            key={item.label}
+            href={item.href}
+            aria-current={item.current ? "page" : undefined}
+            prefetch={homeTab && path === "/" ? false : undefined}
+            onClick={(event) => {
+              if (!homeTab || path !== "/" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              select?.(homeTab);
+            }}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

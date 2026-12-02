@@ -15,29 +15,34 @@ async function send(path: string, init: RequestInit) {
 
 export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   return (
     <form
       className="stack"
-      onSubmit={async (event) => {
+      aria-busy={pending}
+      onSubmit={(event) => {
         event.preventDefault();
+        setPending(true);
         setError(null);
         const data = new FormData(event.currentTarget);
-        try {
-          await send("/api/v1/auth/password", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              email: data.get("email"),
-              password: data.get("password"),
-            }),
+        void send("/api/v1/auth/password", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: data.get("email"),
+            password: data.get("password"),
+          }),
+        })
+          .then(() => {
+            // The session cookie was just set, so the next page has to be a full load.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/");
+          })
+          .catch((caught: unknown) => {
+            setPending(false);
+            setError(caught instanceof Error ? caught.message : "The request failed.");
           });
-          // The session cookie was just set, so the next page has to be a full load.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign("/");
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "The request failed.");
-        }
       }}
     >
       <label className="field">
@@ -48,9 +53,10 @@ export function SignInForm() {
         Password
         <input name="password" type="password" autoComplete="current-password" required minLength={8} />
       </label>
-      <button className="button" type="submit">
-        Sign in
+      <button className="button" type="submit" disabled={pending}>
+        {pending ? "Signing in…" : "Sign in"}
       </button>
+      {pending ? <p role="status">Signing in.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </form>
   );

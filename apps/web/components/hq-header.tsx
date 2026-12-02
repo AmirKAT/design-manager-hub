@@ -53,14 +53,16 @@ export function HqHeader({
               <SearchMark />
             </button>
           </form>
-          <Link className="hq-bell" href="/#your-attention" aria-label="Your attention">
-            <BellMark />
-            {attention ? <span /> : null}
-          </Link>
-          <Link className="hq-avatar" href="/settings" aria-label="Profile">
-            DM
-          </Link>
-          <SignOutButton />
+          <div className="hq-tools-end">
+            <Link className="hq-bell" href="/#your-attention" aria-label="Your attention">
+              <BellMark />
+              {attention ? <span /> : null}
+            </Link>
+            <Link className="hq-avatar" href="/settings" aria-label="Profile">
+              DM
+            </Link>
+            <SignOutButton />
+          </div>
         </div>
       ) : null}
     </header>
