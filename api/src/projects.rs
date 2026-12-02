@@ -7,8 +7,8 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::attention::{
-    condition_attention, effective_finish, milestone_attention, next_milestone, AttentionKind,
-    ConditionStatus, ConditionView, MilestoneStatus, MilestoneView,
+    action_attention, condition_attention, effective_finish, milestone_attention, next_milestone,
+    AttentionKind, ConditionStatus, ConditionView, MilestoneStatus, MilestoneView,
 };
 use crate::error::ApiError;
 use crate::state::{
@@ -80,6 +80,7 @@ pub struct AttentionBody {
     pub subject_type: &'static str,
     pub subject_id: Uuid,
     pub label: String,
+    pub section: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -88,6 +89,11 @@ pub struct Counts {
     pub requiring_attention: i64,
     pub overdue_milestones: i64,
     pub outstanding_conditions: i64,
+    pub at_risk_or_off_track: i64,
+    pub overdue_actions: i64,
+    pub deadlines_within_14_days: i64,
+    pub awaiting_approval: i64,
+    pub attention_required: i64,
     pub scope: &'static str,
 }
 
@@ -125,6 +131,7 @@ pub async fn portfolio(
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
     let milestones = load_milestones(&state, member.workspace_id, &ids).await?;
     let conditions = load_conditions(&state, member.workspace_id, &ids).await?;
+    let actions = load_actions(&state, member.workspace_id, &ids).await?;
 
     let mut attention = Vec::new();
     let mut projects = Vec::new();
@@ -135,6 +142,11 @@ pub async fn portfolio(
             .cloned()
             .collect();
         let project_conditions: Vec<_> = conditions
+            .iter()
+            .filter(|item| item.project_id == row.id)
+            .cloned()
+            .collect();
+        let project_actions: Vec<_> = actions
             .iter()
             .filter(|item| item.project_id == row.id)
             .cloned()
@@ -150,6 +162,7 @@ pub async fn portfolio(
                     subject_type: "milestone",
                     subject_id: item.id,
                     label: item.name.clone(),
+                    section: None,
                 });
             }
         }
@@ -168,6 +181,21 @@ pub async fn portfolio(
                     subject_type: "condition",
                     subject_id: item.id,
                     label,
+                    section: Some(item.kind.clone()),
+                });
+            }
+        }
+        for item in &project_actions {
+            if let Some(kind) = action_attention(&item.status, item.due_on, today) {
+                project_attention.push(AttentionBody {
+                    kind,
+                    rank: kind.rank(),
+                    project_id: row.id,
+                    project_name: row.name.clone(),
+                    subject_type: "action",
+                    subject_id: item.id,
+                    label: item.description.clone(),
+                    section: None,
                 });
             }
         }
@@ -230,6 +258,29 @@ pub async fn portfolio(
             .iter()
             .map(|project| project.outstanding_conditions)
             .sum(),
+        at_risk_or_off_track: active
+            .iter()
+            .filter(|project| project.health == "at_risk" || project.health == "off_track")
+            .count() as i64,
+        overdue_actions: attention
+            .iter()
+            .filter(|item| item.kind == AttentionKind::OverdueAction)
+            .count() as i64,
+        deadlines_within_14_days: attention
+            .iter()
+            .filter(|item| item.kind == AttentionKind::DueSoon)
+            .count() as i64,
+        awaiting_approval: conditions
+            .iter()
+            .filter(|item| {
+                active.iter().any(|project| project.id == item.project_id)
+                    && matches!(
+                        item.status,
+                        ConditionStatus::Submitted | ConditionStatus::AwaitingResponse
+                    )
+            })
+            .count() as i64,
+        attention_required: attention.len() as i64,
         scope: "active",
     };
     attention.sort_by_key(|item| (item.rank, item.label.clone()));
@@ -399,6 +450,45 @@ async fn load_milestones(
         .collect())
 }
 
+#[derive(Clone)]
+struct ActionView {
+    id: Uuid,
+    project_id: Uuid,
+    description: String,
+    status: String,
+    due_on: Option<NaiveDate>,
+}
+
+async fn load_actions(
+    state: &AppState,
+    workspace_id: Uuid,
+    ids: &[Uuid],
+) -> Result<Vec<ActionView>, ApiError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = sqlx::query_as::<_, (Uuid, Uuid, String, String, Option<NaiveDate>)>(
+        "select id, project_id, description, status, due_on
+         from actions
+         where workspace_id = $1 and project_id = any($2)",
+    )
+    .bind(workspace_id)
+    .bind(ids)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| ApiError::database())?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, project_id, description, status, due_on)| ActionView {
+            id,
+            project_id,
+            description,
+            status,
+            due_on,
+        })
+        .collect())
+}
+
 async fn load_conditions(
     state: &AppState,
     workspace_id: Uuid,
@@ -417,9 +507,10 @@ async fn load_conditions(
             String,
             Option<NaiveDate>,
             Option<String>,
+            String,
         ),
     >(
-        "select id, project_id, title, reference, status, due_on, trigger_kind
+        "select id, project_id, title, reference, status, due_on, trigger_kind, kind
          from conditions
          where workspace_id = $1 and project_id = any($2)",
     )
@@ -431,7 +522,7 @@ async fn load_conditions(
     Ok(rows
         .into_iter()
         .filter_map(
-            |(id, project_id, title, reference, status, due_on, trigger_kind)| {
+            |(id, project_id, title, reference, status, due_on, trigger_kind, kind)| {
                 Some(ConditionView {
                     id,
                     project_id,
@@ -440,6 +531,7 @@ async fn load_conditions(
                     status: ConditionStatus::parse(&status)?,
                     due_on,
                     trigger_kind,
+                    kind,
                 })
             },
         )
@@ -777,6 +869,7 @@ pub async fn project_overview(
         .ok_or_else(ApiError::not_found)?;
     let milestones = load_milestones(&state, access.workspace_id, &[id]).await?;
     let conditions = load_conditions(&state, access.workspace_id, &[id]).await?;
+    let actions = load_actions(&state, access.workspace_id, &[id]).await?;
     let mut attention = Vec::new();
     for item in &milestones {
         if let Some(kind) = milestone_attention(item, today) {
@@ -788,6 +881,7 @@ pub async fn project_overview(
                 subject_type: "milestone",
                 subject_id: item.id,
                 label: item.name.clone(),
+                section: None,
             });
         }
     }
@@ -801,6 +895,21 @@ pub async fn project_overview(
                 subject_type: "condition",
                 subject_id: item.id,
                 label: item.title.clone(),
+                section: Some(item.kind.clone()),
+            });
+        }
+    }
+    for item in &actions {
+        if let Some(kind) = action_attention(&item.status, item.due_on, today) {
+            attention.push(AttentionBody {
+                kind,
+                rank: kind.rank(),
+                project_id: id,
+                project_name: row.name.clone(),
+                subject_type: "action",
+                subject_id: item.id,
+                label: item.description.clone(),
+                section: None,
             });
         }
     }

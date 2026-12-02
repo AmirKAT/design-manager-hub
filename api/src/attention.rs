@@ -60,6 +60,7 @@ impl ConditionStatus {
 pub enum AttentionKind {
     OverdueMilestone,
     OverdueCondition,
+    OverdueAction,
     Blocked,
     DueSoon,
     PreCommencement,
@@ -68,7 +69,10 @@ pub enum AttentionKind {
 impl AttentionKind {
     pub fn rank(self) -> u8 {
         match self {
-            Self::OverdueMilestone | Self::OverdueCondition | Self::Blocked => 0,
+            Self::OverdueMilestone
+            | Self::OverdueCondition
+            | Self::OverdueAction
+            | Self::Blocked => 0,
             Self::DueSoon | Self::PreCommencement => 1,
         }
     }
@@ -93,6 +97,29 @@ pub struct ConditionView {
     pub status: ConditionStatus,
     pub due_on: Option<NaiveDate>,
     pub trigger_kind: Option<String>,
+    pub kind: String,
+}
+
+pub fn action_attention(
+    status: &str,
+    due_on: Option<NaiveDate>,
+    today: NaiveDate,
+) -> Option<AttentionKind> {
+    let open = matches!(status, "open" | "in_progress" | "blocked");
+    if !open {
+        return None;
+    }
+    if due_on.is_some_and(|date| date < today) {
+        return Some(AttentionKind::OverdueAction);
+    }
+    if status == "blocked" {
+        return Some(AttentionKind::Blocked);
+    }
+    let horizon = today.checked_add_days(Days::new(DUE_SOON_DAYS))?;
+    if due_on.is_some_and(|date| date <= horizon) {
+        return Some(AttentionKind::DueSoon);
+    }
+    None
 }
 
 pub fn effective_finish(
@@ -231,6 +258,7 @@ mod tests {
             status: ConditionStatus::InProgress,
             due_on: None,
             trigger_kind: None,
+            kind: "planning".into(),
         };
         assert_eq!(condition_attention(&item, day("2026-06-15")), None);
     }
@@ -245,6 +273,7 @@ mod tests {
             status: ConditionStatus::Discharged,
             due_on: Some(day("2026-01-01")),
             trigger_kind: Some("pre_commencement".into()),
+            kind: "planning".into(),
         };
         assert_eq!(condition_attention(&item, day("2026-06-15")), None);
         assert!(!item.status.is_outstanding());
@@ -260,10 +289,32 @@ mod tests {
             status: ConditionStatus::NotStarted,
             due_on: None,
             trigger_kind: Some("pre_commencement".into()),
+            kind: "planning".into(),
         };
         assert_eq!(
             condition_attention(&item, day("2026-06-15")),
             Some(AttentionKind::PreCommencement)
+        );
+    }
+
+    #[test]
+    fn overdue_actions_come_before_a_blocked_action_with_no_date() {
+        let today = day("2026-06-15");
+        assert_eq!(
+            action_attention("open", Some(day("2026-06-01")), today),
+            Some(AttentionKind::OverdueAction)
+        );
+        assert_eq!(
+            action_attention("blocked", None, today),
+            Some(AttentionKind::Blocked)
+        );
+        assert_eq!(
+            action_attention("open", Some(day("2026-06-20")), today),
+            Some(AttentionKind::DueSoon)
+        );
+        assert_eq!(
+            action_attention("done", Some(day("2026-06-01")), today),
+            None
         );
     }
 

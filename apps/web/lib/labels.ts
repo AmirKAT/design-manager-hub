@@ -34,6 +34,7 @@ export const conditionStatus: Record<string, string> = {
 export const attentionLabel: Record<string, string> = {
   overdue_milestone: "Overdue milestone",
   overdue_condition: "Overdue condition",
+  overdue_action: "Overdue action",
   blocked: "Blocked",
   due_soon: "Due soon",
   pre_commencement: "Pre-commencement",
@@ -53,12 +54,44 @@ export const noteCategory: Record<string, string> = {
   general: "General",
 };
 
+export const actionStatus: Record<string, string> = {
+  open: "Open",
+  in_progress: "In progress",
+  blocked: "Blocked",
+  done: "Done",
+  cancelled: "Cancelled",
+};
+
+export const actionPriority: Record<string, string> = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export function attentionHref(item: {
+  project_id: string;
+  subject_type: string;
+  section?: string | null;
+}): string {
+  const base = `/projects/${item.project_id}`;
+  if (item.subject_type === "action") return `${base}/actions`;
+  if (item.subject_type === "milestone") return `${base}/programme`;
+  if (item.section === "building_control") return `${base}/building-control`;
+  if (item.section === "warranty") return `${base}/warranty`;
+  return `${base}/conditions`;
+}
+
 export function tone(value: string): string {
   if (["on_track", "completed", "discharged", "accepted"].includes(value)) return "good";
   if (["at_risk", "due_soon", "submitted", "awaiting_response", "in_progress"].includes(value)) {
     return "warn";
   }
-  if (["off_track", "blocked", "overdue_milestone", "overdue_condition", "refused"].includes(value)) {
+  if (
+    ["off_track", "blocked", "overdue_milestone", "overdue_condition", "overdue_action", "refused"].includes(
+      value,
+    )
+  ) {
     return "bad";
   }
   return "";

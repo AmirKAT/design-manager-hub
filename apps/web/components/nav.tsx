@@ -6,7 +6,11 @@ import { usePathname } from "next/navigation";
 const links = [
   ["", "Overview"],
   ["/programme", "Programme"],
-  ["/conditions", "Conditions"],
+  ["/conditions", "Planning"],
+  ["/building-control", "Building Control"],
+  ["/warranty", "Warranty"],
+  ["/actions", "Actions"],
+  ["/documents", "Documents"],
   ["/notes", "Notes"],
   ["/activity", "Activity"],
 ] as const;
@@ -35,6 +39,11 @@ export function WorkspaceNav() {
       <li>
         <Link href="/" aria-current={path === "/" ? "page" : undefined}>
           Portfolio
+        </Link>
+      </li>
+      <li>
+        <Link href="/actions" aria-current={path === "/actions" ? "page" : undefined}>
+          Actions
         </Link>
       </li>
       <li>

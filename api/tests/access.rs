@@ -289,3 +289,143 @@ async fn password_sign_in_sets_a_session() {
         .unwrap();
     assert!(cookie.starts_with("dmh_session="));
 }
+
+#[tokio::test]
+async fn actions_stay_inside_the_project_and_reach_the_portfolio() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let db = PgPoolOptions::new().connect(&url).await.unwrap();
+    dmh_api::migrate(&db).await.unwrap();
+    let suffix = Uuid::now_v7();
+    let email = format!("actions-{suffix}@example.com");
+    let user_id = Uuid::now_v7();
+    let workspace_id = Uuid::now_v7();
+    sqlx::query("insert into users (id, email, name) values ($1, $2, 'Owner')")
+        .bind(user_id)
+        .bind(&email)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "insert into workspaces (id, name, timezone) values ($1, 'Studio', 'Europe/London')",
+    )
+    .bind(workspace_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner')",
+    )
+    .bind(workspace_id)
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let token = sign_in(
+        db.clone(),
+        router(state(db.clone(), &email)).unwrap(),
+        &email,
+    )
+    .await;
+    let app = || router(state(db.clone(), &email)).unwrap();
+    let (status, created) = call(
+        app(),
+        "POST",
+        "/api/v1/projects",
+        Some(&token),
+        Some(r#"{"name":"Harbour"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let project_id = created["id"].as_str().unwrap();
+    let (status, note) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/notes"),
+        Some(&token),
+        Some(r#"{"body":"Chase the sample","category":"issue"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{note}");
+    let note_id = note["id"].as_str().unwrap();
+    let (status, action) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/actions"),
+        Some(&token),
+        Some(&format!(
+            r#"{{"description":"Chase the sample","note_id":"{note_id}","due_on":"2020-01-01","priority":"high"}}"#
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{action}");
+    let (status, control) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/conditions"),
+        Some(&token),
+        Some(r#"{"title":"Fire strategy","kind":"building_control","status":"awaiting_response"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{control}");
+    let (status, planning) = call(
+        app(),
+        "GET",
+        &format!("/api/v1/projects/{project_id}/conditions?kind=planning"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(planning["conditions"].as_array().unwrap().is_empty());
+    let (_status, building) = call(
+        app(),
+        "GET",
+        &format!("/api/v1/projects/{project_id}/conditions?kind=building_control"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(
+        building["conditions"].as_array().unwrap().len(),
+        1,
+        "{building}"
+    );
+    let (status, portfolio) = call(app(), "GET", "/api/v1/portfolio", Some(&token), None).await;
+    assert_eq!(status, StatusCode::OK, "{portfolio}");
+    assert!(portfolio["counts"]["overdue_actions"].as_i64().unwrap() >= 1);
+    assert!(portfolio["counts"]["awaiting_approval"].as_i64().unwrap() >= 1);
+    assert!(portfolio["counts"]["attention_required"].as_i64().unwrap() >= 1);
+
+    let stranger_email = format!("stranger-actions-{suffix}@example.com");
+    let stranger_id = Uuid::now_v7();
+    sqlx::query("insert into users (id, email, name) values ($1, $2, 'Stranger')")
+        .bind(stranger_id)
+        .bind(&stranger_email)
+        .execute(&db)
+        .await
+        .unwrap();
+    let other = Uuid::now_v7();
+    sqlx::query("insert into workspaces (id, name) values ($1, 'Other')")
+        .bind(other)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner')",
+    )
+    .bind(other)
+    .bind(stranger_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let stranger = sign_in(db.clone(), app(), &stranger_email).await;
+    let (status, hidden) = call(
+        app(),
+        "GET",
+        &format!("/api/v1/projects/{project_id}/actions"),
+        Some(&stranger),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{hidden}");
+}

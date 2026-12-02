@@ -420,6 +420,7 @@ pub struct SubmissionBody {
 #[derive(Serialize)]
 pub struct ConditionBody {
     pub id: Uuid,
+    pub kind: String,
     pub reference: Option<String>,
     pub title: String,
     pub body: Option<String>,
@@ -447,7 +448,13 @@ pub struct NotesResponse {
 }
 
 #[derive(Deserialize)]
+pub struct ConditionQuery {
+    pub kind: Option<String>,
+}
+
+#[derive(Deserialize)]
 pub struct ConditionWrite {
+    pub kind: Option<String>,
     pub reference: Option<String>,
     pub title: String,
     pub body: Option<String>,
@@ -463,15 +470,22 @@ pub async fn list_conditions(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(project_id): Path<Uuid>,
+    Query(query): Query<ConditionQuery>,
 ) -> Result<Json<ConditionsResponse>, ApiError> {
     let user = current_user(&state, &headers).await?;
     let access = project_access(&state, user.id, project_id).await?;
-    let rows = sqlx::query_as::<_, (Uuid, Option<String>, String, Option<String>, Option<String>, String, Option<String>, Option<String>, Option<NaiveDate>, Option<String>, DateTime<Utc>)>(
-        "select id, reference, title, body, category, status, owner_label, trigger_kind, due_on, notes, updated_at
-         from conditions where project_id = $1
+    let kind = match query.kind.as_deref() {
+        None | Some("") => None,
+        Some(value) => Some(parse_tracker_kind(value)?),
+    };
+    let rows = sqlx::query_as::<_, (Uuid, String, Option<String>, String, Option<String>, Option<String>, String, Option<String>, Option<String>, Option<NaiveDate>, Option<String>, DateTime<Utc>)>(
+        "select id, kind, reference, title, body, category, status, owner_label, trigger_kind, due_on, notes, updated_at
+         from conditions
+         where project_id = $1 and ($2::text is null or kind = $2)
          order by due_on nulls last, reference nulls last, title",
     )
     .bind(project_id)
+    .bind(kind)
     .fetch_all(&state.db)
     .await
     .map_err(|_| ApiError::database())?;
@@ -517,16 +531,17 @@ pub async fn list_conditions(
                     )
                     .collect(),
                 id: row.0,
-                reference: row.1,
-                title: row.2,
-                body: row.3,
-                category: row.4,
-                status: row.5,
-                owner_label: row.6,
-                trigger_kind: row.7,
-                due_on: row.8,
-                notes: row.9,
-                updated_at: row.10,
+                kind: row.1,
+                reference: row.2,
+                title: row.3,
+                body: row.4,
+                category: row.5,
+                status: row.6,
+                owner_label: row.7,
+                trigger_kind: row.8,
+                due_on: row.9,
+                notes: row.10,
+                updated_at: row.11,
             })
             .collect(),
     }))
@@ -542,13 +557,17 @@ pub async fn create_condition(
     let access = project_access(&state, user.id, project_id).await?;
     require_write(&access)?;
     let (title, status, trigger) = validate_condition(&body)?;
+    let kind = match body.kind.as_deref() {
+        None | Some("") => "planning".to_string(),
+        Some(value) => parse_tracker_kind(value)?,
+    };
     let id = Uuid::now_v7();
     let mut tx = state.db.begin().await.map_err(|_| ApiError::database())?;
     sqlx::query(
         "insert into conditions (
             id, workspace_id, project_id, reference, title, body, category, status,
-            owner_label, trigger_kind, due_on, notes, created_by
-         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+            owner_label, trigger_kind, due_on, notes, created_by, kind
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
     )
     .bind(id)
     .bind(access.workspace_id)
@@ -563,6 +582,7 @@ pub async fn create_condition(
     .bind(body.due_on)
     .bind(blank_to_none(body.notes))
     .bind(user.id)
+    .bind(&kind)
     .execute(&mut *tx)
     .await
     .map_err(|_| ApiError::database())?;
@@ -571,7 +591,7 @@ pub async fn create_condition(
         access.workspace_id,
         project_id,
         user.id,
-        &format!("Added condition {title}."),
+        &format!("Added {} {title}.", tracker_noun(&kind)),
         "condition",
         Some(id),
     )
@@ -1284,6 +1304,24 @@ fn parse_csv(input: &str) -> Vec<Vec<String>> {
     rows
 }
 
+pub(crate) fn parse_tracker_kind(value: &str) -> Result<String, ApiError> {
+    if matches!(value, "planning" | "building_control" | "warranty") {
+        Ok(value.to_string())
+    } else {
+        Err(ApiError::invalid(
+            "Choose planning, building control, or warranty.",
+        ))
+    }
+}
+
+fn tracker_noun(kind: &str) -> &'static str {
+    match kind {
+        "building_control" => "building control item",
+        "warranty" => "warranty item",
+        _ => "planning condition",
+    }
+}
+
 fn validate_condition(body: &ConditionWrite) -> Result<(String, String, Option<String>), ApiError> {
     let title = body.title.trim().to_string();
     if title.is_empty() {
@@ -1323,7 +1361,11 @@ fn validate_note(body: &NoteWrite) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn validate_file(filename: &str, content_type: &str, size: usize) -> Result<(), ApiError> {
+pub(crate) fn validate_file(
+    filename: &str,
+    content_type: &str,
+    size: usize,
+) -> Result<(), ApiError> {
     if size == 0 || size > MAX_BYTES {
         return Err(ApiError::invalid("Files must be between 1 byte and 15 MB."));
     }
@@ -1351,7 +1393,7 @@ fn validate_file(filename: &str, content_type: &str, size: usize) -> Result<(), 
     }
 }
 
-fn sanitize_filename(filename: &str) -> String {
+pub(crate) fn sanitize_filename(filename: &str) -> String {
     filename
         .chars()
         .map(|ch| {
