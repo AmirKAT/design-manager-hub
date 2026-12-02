@@ -1,52 +1,40 @@
-import { Suspense } from "react";
-import { SignOutButton } from "../../components/actions";
-import { WorkspaceNav } from "../../components/nav";
+import { connection } from "next/server";
+import { SignOutButton } from "../../components/sign-out-button";
+import { WorkspaceFrame } from "../../components/frame";
+import { RememberGreeting } from "../../components/home-tab";
+import { HqHeader } from "../../components/hq-header";
 import { requireApi } from "../../lib/api";
-import type { Me } from "../../lib/types";
+import { timeOfDayGreeting } from "../../lib/greeting";
+import type { Me, Portfolio } from "../../lib/types";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <Suspense fallback={<p className="p-6">Loading the workspace.</p>}>
-      <WorkspaceShell>{children}</WorkspaceShell>
-    </Suspense>
-  );
+  return <WorkspaceFrame header={<WorkspaceHeader />}>{children}</WorkspaceFrame>;
 }
 
-async function WorkspaceShell({ children }: { children: React.ReactNode }) {
-  const me = await requireApi<Me>("/api/v1/me");
+async function WorkspaceHeader() {
+  await connection();
+  const now = new Date();
+  const mePromise = requireApi<Me>("/api/v1/me");
+  const portfolioPromise = requireApi<Portfolio>("/api/v1/portfolio");
+  const me = await mePromise;
   if (!me.workspace) {
     return (
-      <main className="mx-auto grid min-h-screen max-w-lg content-center gap-4 px-6">
-        <h1 className="text-4xl">No workspace yet</h1>
+      <>
+        <HqHeader today={new Date().toISOString().slice(0, 10)} signedIn={false} />
+        <div className="hq-hello">
+          <h1>No workspace yet</h1>
+        </div>
         <p>This account is signed in, but it is not a member of a workspace.</p>
         <SignOutButton />
-      </main>
+      </>
     );
   }
 
+  const portfolio = await portfolioPromise;
   return (
-    <div className="shell">
-      <a className="skip-link" href="#content">
-        Skip to content
-      </a>
-      <nav className="nav" aria-label="Workspace">
-        <div>
-          <p className="wordmark">
-            Design Manager
-            <br />
-            Hub
-          </p>
-          <p className="mt-3 text-sm text-[#cfc6ba]">{me.workspace?.name ?? "Workspace"}</p>
-        </div>
-        <WorkspaceNav />
-        <div className="mt-auto grid gap-3 text-sm">
-          <p className="px-1 text-[#cfc6ba]">{me.user.name}</p>
-          <SignOutButton />
-        </div>
-      </nav>
-      <div id="content" className="main">
-        {children}
-      </div>
-    </div>
+    <>
+      <RememberGreeting text={timeOfDayGreeting(portfolio.timezone, now)} timezone={portfolio.timezone} />
+      <HqHeader today={portfolio.today} lastOpened={portfolio.last_opened_on} attention={portfolio.attention.length > 0} />
+    </>
   );
 }

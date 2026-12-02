@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { timezoneCookie } from "../lib/greeting";
 
 async function send(path: string, init: RequestInit) {
   const response = await fetch(path, { ...init, credentials: "same-origin" });
@@ -15,29 +16,38 @@ async function send(path: string, init: RequestInit) {
 
 export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   return (
     <form
       className="stack"
-      onSubmit={async (event) => {
+      method="post"
+      action="/sign-in"
+      aria-busy={pending}
+      onSubmit={(event) => {
         event.preventDefault();
+        setPending(true);
         setError(null);
         const data = new FormData(event.currentTarget);
-        try {
-          await send("/api/v1/auth/password", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              email: data.get("email"),
-              password: data.get("password"),
-            }),
+        void send("/api/v1/auth/password", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: data.get("email"),
+            password: data.get("password"),
+          }),
+        })
+          .then((payload) => {
+            const timezone = (payload as { workspace?: { timezone?: string } } | null)?.workspace?.timezone;
+            if (timezone) document.cookie = timezoneCookie(timezone);
+            // The session cookie was just set, so the next page has to be a full load.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/");
+          })
+          .catch((caught: unknown) => {
+            setPending(false);
+            setError(caught instanceof Error ? caught.message : "The request failed.");
           });
-          // The session cookie was just set, so the next page has to be a full load.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign("/");
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "The request failed.");
-        }
       }}
     >
       <label className="field">
@@ -48,92 +58,16 @@ export function SignInForm() {
         Password
         <input name="password" type="password" autoComplete="current-password" required minLength={8} />
       </label>
-      <button className="button" type="submit">
-        Sign in
+      <button className="button" type="submit" disabled={pending}>
+        {pending ? "Signing in…" : "Sign in"}
       </button>
+      {pending ? <p role="status">Signing in.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </form>
   );
 }
 
-export function MagicLinkForm() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  return (
-    <form
-      className="stack"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setError(null);
-        const data = new FormData(event.currentTarget);
-        try {
-          await send("/api/v1/auth/magic-link", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ email: data.get("email") }),
-          });
-          setMessage("If this address can sign in, a link is on its way.");
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "The request failed.");
-        }
-      }}
-    >
-      <label className="field">
-        Email
-        <input name="email" type="email" autoComplete="email" required />
-      </label>
-      <button className="button secondary" type="submit">
-        Email me a sign-in link
-      </button>
-      {message ? <p role="status">{message}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
-    </form>
-  );
-}
-
-export function CompleteSignIn({ token }: { token: string }) {
-  const [error, setError] = useState<string | null>(null);
-  const started = useRef(false);
-
-  useEffect(() => {
-    // Development mode runs this effect twice. The token can be exchanged once.
-    if (started.current) return;
-    started.current = true;
-    void send("/api/v1/auth/session", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
-    })
-      .then(() => {
-        // The session cookie was just set, so the next page has to be a full load.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/");
-      })
-      .catch((caught: unknown) => {
-        setError(caught instanceof Error ? caught.message : "That link has expired.");
-      });
-  }, [token]);
-
-  return <p role="status">{error ?? "Signing you in."}</p>;
-}
-
-export function SignOutButton() {
-  return (
-    <button
-      className="button secondary"
-      type="button"
-      onClick={async () => {
-        await fetch("/api/v1/auth/session", { method: "DELETE", credentials: "same-origin" });
-        // The session cookie was just cleared, so the next page has to be a full load.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/sign-in");
-      }}
-    >
-      Sign out
-    </button>
-  );
-}
+export { SignOutButton } from "./sign-out-button";
 
 export function ProjectForm({
   projectId,
@@ -803,11 +737,13 @@ export function WorkspaceForm({ name, timezone }: { name: string; timezone: stri
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         try {
+          const timezone = String(data.get("timezone") ?? "");
           await send("/api/v1/workspace", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: data.get("name"), timezone: data.get("timezone") }),
+            body: JSON.stringify({ name: data.get("name"), timezone }),
           });
+          if (timezone) document.cookie = timezoneCookie(timezone);
           window.location.reload();
         } catch (caught) {
           setError(caught instanceof Error ? caught.message : "The workspace was not saved.");

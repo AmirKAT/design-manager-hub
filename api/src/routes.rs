@@ -1,6 +1,6 @@
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -10,18 +10,19 @@ use crate::actions::{
     list_workspace_actions, update_action, update_document, upload_action_document,
     upload_document,
 };
-use crate::auth::{
-    create_invitation, create_session, get_workspace, logout, me, password_login,
-    request_magic_link, update_workspace,
-};
+use crate::auth::{create_invitation, get_workspace, logout, me, password_login, update_workspace};
 use crate::config::ConfigError;
 use crate::projects::{
     archive_project, create_project, portfolio, project_overview, restore_project, update_project,
 };
 use crate::records::{
     create_condition, create_milestone, create_note, create_submission, delete_note,
-    download_document, import_csv, list_activity, list_conditions, list_notes, programme,
-    update_condition, update_milestone, upload_evidence, upload_programme,
+    download_document, import_csv, import_notes, list_activity, list_conditions, list_notes,
+    programme, update_condition, update_milestone, upload_evidence, upload_programme,
+};
+use crate::reference::{
+    create_construction_update, list_building_regs, list_construction_updates,
+    save_building_reg_note,
 };
 use crate::state::AppState;
 
@@ -39,9 +40,8 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
     Ok(Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/ready", get(ready))
-        .route("/api/v1/auth/magic-link", post(request_magic_link))
         .route("/api/v1/auth/password", post(password_login))
-        .route("/api/v1/auth/session", post(create_session).delete(logout))
+        .route("/api/v1/auth/session", delete(logout))
         .route("/api/v1/me", get(me))
         .route(
             "/api/v1/workspace",
@@ -49,6 +49,15 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
         )
         .route("/api/v1/invitations", post(create_invitation))
         .route("/api/v1/actions", get(list_workspace_actions))
+        .route(
+            "/api/v1/construction-updates",
+            get(list_construction_updates).post(create_construction_update),
+        )
+        .route("/api/v1/building-regulations", get(list_building_regs))
+        .route(
+            "/api/v1/building-regulations/{code}",
+            axum::routing::patch(save_building_reg_note),
+        )
         .route("/api/v1/portfolio", get(portfolio))
         .route("/api/v1/projects", post(create_project))
         .route(
@@ -86,6 +95,7 @@ pub fn router(state: AppState) -> Result<Router, ConfigError> {
             "/api/v1/projects/{id}/notes",
             get(list_notes).post(create_note),
         )
+        .route("/api/v1/projects/{id}/notes/import", post(import_notes))
         .route(
             "/api/v1/projects/{id}/notes/{note_id}",
             axum::routing::delete(delete_note),

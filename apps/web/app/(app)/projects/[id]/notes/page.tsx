@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { DeleteNoteButton, NoteForm } from "../../../../../components/actions";
+import { NotesImport } from "../../../../../components/reference";
 import { ActionForm } from "../../../../../components/follow-up";
 import { requireApi } from "../../../../../lib/api";
 import { formatWhen, noteCategory } from "../../../../../lib/labels";
@@ -31,9 +32,14 @@ async function Notes({ params }: { params: Promise<{ id: string }> }) {
     <div className="stack">
       <h1 className="text-4xl">Notes</h1>
       {data.can_write ? (
-        <section className="panel p-4">
-          <NoteForm projectId={id} />
-        </section>
+        <>
+          <section className="panel p-4">
+            <NotesImport projectId={id} />
+          </section>
+          <section className="panel p-4">
+            <NoteForm projectId={id} />
+          </section>
+        </>
       ) : null}
       {notes.length === 0 ? <p className="text-[var(--muted)]">No notes yet.</p> : null}
       <ol className="stack">

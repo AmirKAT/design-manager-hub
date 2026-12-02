@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -40,9 +41,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<ApiSucce
   }
 }
 
+const loadGet = cache((path: string) => api<unknown>(path));
+
 export async function requireApi<T>(path: string): Promise<T> {
-  const result = await api<T>(path);
+  const result = await loadGet(path);
   if (!result.ok && result.status === 401) redirect("/sign-in");
   if (!result.ok) throw new Error(result.message);
-  return result.data;
+  return result.data as T;
 }

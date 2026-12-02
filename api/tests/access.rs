@@ -1,6 +1,6 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use dmh_api::{hash_token, router, AppState};
+use dmh_api::{hash_password, router, AppState};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
@@ -15,9 +15,6 @@ fn state(db: PgPool, bootstrap: &str) -> AppState {
         cors_origin: "http://localhost:3000".into(),
         bootstrap_email: Some(bootstrap.into()),
         bootstrap_password: None,
-        resend_api_key: None,
-        email_from: None,
-        http: reqwest::Client::new(),
     }
 }
 
@@ -50,22 +47,20 @@ async fn call(
 }
 
 async fn sign_in(db: PgPool, app: axum::Router, email: &str) -> String {
-    let token = format!("{:064x}", Uuid::now_v7().as_u128());
-    sqlx::query(
-        "insert into magic_links (id, email, token_hash, expires_at)
-         values ($1, $2, $3, now() + interval '10 minutes')",
-    )
-    .bind(Uuid::now_v7())
-    .bind(email)
-    .bind(hash_token(&token))
-    .execute(&db)
-    .await
-    .unwrap();
+    let password_hash = hash_password("correct-horse").unwrap();
+    sqlx::query("update users set password_hash = $2 where email = $1")
+        .bind(email)
+        .bind(password_hash)
+        .execute(&db)
+        .await
+        .unwrap();
     let request = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/session")
+        .uri("/api/v1/auth/password")
         .header("content-type", "application/json")
-        .body(Body::from(format!(r#"{{"token":"{token}"}}"#)))
+        .body(Body::from(format!(
+            r#"{{"email":"{email}","password":"correct-horse"}}"#
+        )))
         .unwrap();
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -428,4 +423,117 @@ async fn actions_stay_inside_the_project_and_reach_the_portfolio() {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{hidden}");
+}
+
+#[tokio::test]
+async fn a_notes_document_fills_the_project_and_more_notes_can_follow() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let db = PgPoolOptions::new().connect(&url).await.unwrap();
+    dmh_api::migrate(&db).await.unwrap();
+    let email = format!("notes-{}@example.com", Uuid::now_v7());
+    let user_id = Uuid::now_v7();
+    let workspace_id = Uuid::now_v7();
+    sqlx::query("insert into users (id, email, name) values ($1, $2, 'Owner')")
+        .bind(user_id)
+        .bind(&email)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("insert into workspaces (id, name) values ($1, 'Studio')")
+        .bind(workspace_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner')",
+    )
+    .bind(workspace_id)
+    .bind(user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let token = sign_in(
+        db.clone(),
+        router(state(db.clone(), &email)).unwrap(),
+        &email,
+    )
+    .await;
+    let app = || router(state(db.clone(), &email)).unwrap();
+    let (status, created) = call(
+        app(),
+        "POST",
+        "/api/v1/projects",
+        Some(&token),
+        Some(r#"{"name":"Beechwood West"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let project_id = created["id"].as_str().unwrap();
+    let (status, imported) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/notes/import"),
+        Some(&token),
+        Some(r#"{"text":"Site visit\nBrick sample outstanding.\n\nMove the gate."}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{imported}");
+    assert_eq!(imported["created"], 2);
+    let (status, added) = call(
+        app(),
+        "POST",
+        &format!("/api/v1/projects/{project_id}/notes"),
+        Some(&token),
+        Some(r#"{"title":"Follow up","body":"Call the planner","category":"general"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{added}");
+    let (status, notes) = call(
+        app(),
+        "GET",
+        &format!("/api/v1/projects/{project_id}/notes"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(notes["notes"].as_array().unwrap().len(), 3);
+    let (status, regs) = call(
+        app(),
+        "GET",
+        "/api/v1/building-regulations",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(regs["parts"].as_array().unwrap().len() >= 19);
+}
+
+#[tokio::test]
+async fn the_reviewer_signs_in_with_a_password_and_magic_links_are_gone() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let db = PgPoolOptions::new().connect(&url).await.unwrap();
+    dmh_api::migrate(&db).await.unwrap();
+    let app = || router(state(db.clone(), "owner@example.com")).unwrap();
+    let (status, me) = call(
+        app(),
+        "POST",
+        "/api/v1/auth/password",
+        None,
+        Some(r#"{"email":"olhre@test.com","password":"Pass1234"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["user"]["email"], "olhre@test.com");
+    assert!(me["workspace"]["id"].is_string());
+    let (status, _) = call(
+        app(),
+        "POST",
+        "/api/v1/auth/magic-link",
+        None,
+        Some(r#"{"email":"olhre@test.com"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

@@ -5,6 +5,7 @@ mod config;
 mod error;
 mod projects;
 mod records;
+mod reference;
 mod routes;
 mod state;
 

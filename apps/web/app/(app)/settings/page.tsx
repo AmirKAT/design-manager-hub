@@ -6,7 +6,13 @@ import type { Workspace } from "../../../lib/types";
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<p>Loading settings.</p>}>
+    <Suspense
+      fallback={
+        <div className="stack max-w-3xl">
+          <h1 className="text-4xl">Settings</h1>
+        </div>
+      }
+    >
       <Settings />
     </Suspense>
   );
@@ -42,11 +48,9 @@ async function Settings() {
       {workspace.role === "owner" ? (
         <section className="panel p-4">
           <h2 className="mb-3 font-semibold">Invite</h2>
-          {workspace.email_delivery === "not_configured" ? (
-            <p className="mb-3 text-sm text-[var(--muted)]">
-              Email delivery is not configured, so the invitation is stored but the link is not sent. Set RESEND_API_KEY and EMAIL_FROM on the API.
-            </p>
-          ) : null}
+          <p className="mb-3 text-sm text-[var(--muted)]">
+            The invitation is saved. They sign in with their email and password.
+          </p>
           <InviteForm />
           <ul className="mt-4 text-sm">
             {workspace.invitations.map((invite) => (

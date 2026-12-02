@@ -1,7 +1,6 @@
 export type Me = {
   user: { id: string; email: string; name: string };
   workspace: { id: string; name: string; timezone: string; role: string } | null;
-  email_delivery: "configured" | "not_configured";
 };
 
 export type Attention = {
@@ -13,6 +12,7 @@ export type Attention = {
   subject_id: string;
   label: string;
   section: string | null;
+  due_on: string | null;
 };
 
 export type Project = {
@@ -36,6 +36,7 @@ export type Project = {
   outstanding_conditions: number;
   overdue_milestones: number;
   requires_attention: boolean;
+  progress: number;
 };
 
 export type Portfolio = {
@@ -56,6 +57,7 @@ export type Portfolio = {
   attention: Attention[];
   projects: Project[];
   total: number;
+  last_opened_on: string | null;
 };
 
 export type Overview = {
@@ -204,12 +206,40 @@ export type ProjectDocument = {
   links: { target_type: string; target_id: string }[];
 };
 
+export type ConstructionUpdate = {
+  id: string;
+  title: string;
+  body: string;
+  source_url: string | null;
+  published_on: string | null;
+  channel: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ConstructionUpdates = {
+  can_write: boolean;
+  updates: ConstructionUpdate[];
+};
+
+export type BuildingRegPart = {
+  code: string;
+  title: string;
+  summary: string;
+  note: string | null;
+  note_updated_at: string | null;
+};
+
+export type BuildingRegs = {
+  can_write: boolean;
+  parts: BuildingRegPart[];
+};
+
 export type Workspace = {
   id: string;
   name: string;
   timezone: string;
   role: string;
-  email_delivery: "configured" | "not_configured";
   members: { user_id: string; name: string; email: string; role: string }[];
   invitations: { email: string; project_role: string | null; expires_at: string }[];
 };

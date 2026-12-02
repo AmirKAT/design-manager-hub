@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { InstantLink } from "../../../../components/home-tab";
 import { ArchiveButton, ProjectForm } from "../../../../components/actions";
 import { requireApi } from "../../../../lib/api";
 import { attentionLabel, formatDate, formatWhen, healthLabel, noteCategory, projectStatus, tone } from "../../../../lib/labels";
@@ -35,6 +35,25 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
         {data.can_write ? <ArchiveButton projectId={id} archived={Boolean(project.archived_at)} /> : null}
       </header>
 
+      <nav className="entry-grid" aria-label="Project elements">
+        {(
+          [
+            ["/programme", "Programme"],
+            ["/conditions", "Planning"],
+            ["/building-control", "Building Control"],
+            ["/warranty", "Warranty"],
+            ["/actions", "Actions"],
+            ["/documents", "Documents"],
+            ["/notes", "Notes"],
+            ["/activity", "Activity"],
+          ] as const
+        ).map(([suffix, label]) => (
+          <InstantLink key={suffix} className="panel p-4 font-semibold" href={`/projects/${id}${suffix}`} label={label}>
+            {label}
+          </InstantLink>
+        ))}
+      </nav>
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <div className="stack">
           <section className="panel p-4">
@@ -45,7 +64,9 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-sm text-[var(--muted)]">
               Current version: {data.programme.current_version ?? "None uploaded"}
             </p>
-            <Link href={`/projects/${id}/programme`}>Open the register</Link>
+            <InstantLink href={`/projects/${id}/programme`} label="Programme">
+              Open the register
+            </InstantLink>
           </section>
           <section className="panel p-4">
             <h2 className="font-semibold">Planning conditions</h2>
@@ -53,7 +74,9 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
               {data.conditions.outstanding} outstanding of {data.conditions.total}. {data.conditions.overdue} overdue.{" "}
               {data.conditions.discharged} discharged.
             </p>
-            <Link href={`/projects/${id}/conditions`}>Open planning conditions</Link>
+            <InstantLink href={`/projects/${id}/conditions`} label="Planning">
+              Open planning conditions
+            </InstantLink>
           </section>
           <section className="panel p-4">
             <h2 className="font-semibold">Recent notes</h2>

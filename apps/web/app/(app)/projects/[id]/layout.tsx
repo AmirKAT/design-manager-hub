@@ -1,31 +1,12 @@
 import { Suspense } from "react";
 import { ProjectNav } from "../../../../components/nav";
 
-export default function ProjectLayout({
-  children,
-  params,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ id: string }>;
-}) {
-  return (
-    <Suspense fallback={<p>Loading the project.</p>}>
-      <ProjectFrame params={params}>{children}</ProjectFrame>
-    </Suspense>
-  );
-}
-
-async function ProjectFrame({
-  children,
-  params,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
+export default function ProjectLayout({ children }: { children: React.ReactNode }) {
   return (
     <div>
-      <ProjectNav id={id} />
+      <Suspense fallback={<nav className="subnav" aria-label="Project" />}>
+        <ProjectNav />
+      </Suspense>
       {children}
     </div>
   );

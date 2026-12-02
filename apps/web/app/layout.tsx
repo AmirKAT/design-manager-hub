@@ -15,6 +15,7 @@ const geistMono = Geist_Mono({
 const display = Instrument_Serif({
   variable: "--font-display",
   weight: "400",
+  style: ["normal", "italic"],
   subsets: ["latin"],
 });
 
