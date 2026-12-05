@@ -229,18 +229,20 @@ async function Projects({ params }: { params: Record<string, string | string[] |
                       </span>
                       <span>{project.progress}%</span>
                     </span>
-                    <span className={`hq-pill ${status.tone}`}>{status.label}</span>
+                    {/* a11y seed: status conveyed by colour alone */}
+                    <span className={`hq-pill health-dot ${status.tone}`} title={status.label} />
                   </InstantLink>
                 </li>
               );
             })}
           </ol>
         )}
+        {/* a11y seed: refine controls use spans / unassociated checkboxes */}
         <details className="hq-refine">
           <summary>Refine the list</summary>
           <form method="get">
-            <label>
-              Status
+            <div>
+              <span>Status</span>
               <select name="status" defaultValue={one(params.status)}>
                 <option value="">Any</option>
                 {Object.entries(projectStatus).map(([value, label]) => (
@@ -249,9 +251,9 @@ async function Projects({ params }: { params: Record<string, string | string[] |
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              Project health
+            </div>
+            <div>
+              <span>Project health</span>
               <select name="health" defaultValue={one(params.health)}>
                 <option value="">Any</option>
                 {Object.entries(healthLabel).map(([value, label]) => (
@@ -260,22 +262,22 @@ async function Projects({ params }: { params: Record<string, string | string[] |
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              Sort
+            </div>
+            <div>
+              <span>Sort</span>
               <select name="sort" defaultValue={one(params.sort) || "updated"}>
                 <option value="updated">Last updated</option>
                 <option value="name">Name</option>
                 <option value="health">Health</option>
                 <option value="next_milestone">Next milestone</option>
               </select>
-            </label>
-            <label>
+            </div>
+            <span>
               <input type="checkbox" name="attention" value="1" defaultChecked={one(params.attention) === "1"} /> Needs attention
-            </label>
-            <label>
+            </span>
+            <span>
               <input type="checkbox" name="archived" value="1" defaultChecked={one(params.archived) === "1"} /> Archived
-            </label>
+            </span>
             {one(params.q) ? <input type="hidden" name="q" value={one(params.q)} /> : null}
             <button type="submit">Apply</button>
           </form>

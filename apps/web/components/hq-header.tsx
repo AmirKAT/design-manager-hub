@@ -56,17 +56,18 @@ export function HqHeader({
       </div>
       {signedIn ? (
         <div className="hq-tools">
+          {/* a11y seed: search field is placeholder-only; submit has no name */}
           <form className="hq-search" action="/" method="get" role="search">
-            <label>
-              <span className="sr-only">Search</span>
+            <div>
               <input name="q" placeholder="Search" />
-            </label>
-            <button type="submit" aria-label="Search">
+            </div>
+            <button type="submit">
               <SearchMark />
             </button>
           </form>
           <div className="hq-tools-end">
-            <Link className="hq-bell" href="/#your-attention" aria-label="Your attention">
+            {/* a11y seed: attention state is colour-only dot; control name omitted */}
+            <Link className="hq-bell" href="/#your-attention">
               <BellMark />
               {attention ? <span /> : null}
             </Link>

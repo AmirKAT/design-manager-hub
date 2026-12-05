@@ -20,12 +20,15 @@ async function SignIn() {
       <div className="hq-centre">
         <HqHeader today={today} signedIn={false} />
         <div className="hq-hello">
-          <h1>
+          {/* a11y seed: page starts at h3, skipping levels */}
+          <h3>
             Sign in
             <span>Welcome back.</span>
-          </h1>
+          </h3>
         </div>
         <p className="max-w-md text-[var(--muted)]">Use the email and password for your workspace.</p>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a11y seed: image missing alt */}
+        <img className="mt-3" src="/favicon.ico" width={32} height={32} />
         <section className="panel mt-6 max-w-md p-5">
           <SignInForm />
         </section>
