@@ -50,19 +50,26 @@ export function SignInForm() {
           });
       }}
     >
-      <label className="field">
-        Email
-        <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <label className="field">
-        Password
-        <input name="password" type="password" autoComplete="current-password" required minLength={8} />
-      </label>
+      {/* a11y seed: placeholder-only fields; no programmatic label */}
+      <div className="field">
+        <input name="email" type="email" placeholder="Email" autoComplete="username" required />
+      </div>
+      <div className="field">
+        <input
+          name="password"
+          type="password"
+          placeholder="Password"
+          autoComplete="current-password"
+          required
+          minLength={8}
+        />
+      </div>
       <button className="button" type="submit" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
       {pending ? <p role="status">Signing in.</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {/* a11y seed: error not exposed to assistive tech */}
+      {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
     </form>
   );
 }
@@ -186,9 +193,9 @@ export function ProjectForm({
 
 export function ArchiveButton({ projectId, archived }: { projectId: string; archived: boolean }) {
   return (
-    <button
+    // a11y seed: non-button element used as control; not keyboard-operable
+    <div
       className="button secondary"
-      type="button"
       onClick={async () => {
         const verb = archived ? "Restore" : "Archive";
         if (!window.confirm(`${verb} this project?`)) return;
@@ -200,7 +207,7 @@ export function ArchiveButton({ projectId, archived }: { projectId: string; arch
       }}
     >
       {archived ? "Restore" : "Archive"}
-    </button>
+    </div>
   );
 }
 
@@ -705,6 +712,7 @@ export function DeleteNoteButton({ projectId, noteId }: { projectId: string; not
   const [error, setError] = useState<string | null>(null);
   return (
     <div>
+      {/* a11y seed: vague control name; confirm only via browser dialog */}
       <button
         className="button secondary"
         type="button"
@@ -721,9 +729,9 @@ export function DeleteNoteButton({ projectId, noteId }: { projectId: string; not
           window.location.reload();
         }}
       >
-        Remove note
+        ×
       </button>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <p>{error}</p> : null}
     </div>
   );
 }

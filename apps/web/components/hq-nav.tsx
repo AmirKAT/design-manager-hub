@@ -38,15 +38,15 @@ function itemsFor(path: string, tab: string): { profile: boolean; items: Item[] 
 }
 
 export function HqNavFallback() {
-  const { profile, items } = itemsFor("/", "projects");
+  const { items } = itemsFor("/", "projects");
   return (
-    <nav className="hq-tabs" aria-label={profile ? "Account" : "Workspace"}>
+    <div className="hq-tabs">
       {items.map((item) => (
-        <Link key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>
+        <Link key={item.label} href={item.href} className={item.current ? "is-current" : undefined}>
           {item.label}
         </Link>
       ))}
-    </nav>
+    </div>
   );
 }
 
@@ -61,14 +61,16 @@ export function HqNav() {
   const { profile, items } = itemsFor(path, pending?.href.startsWith("/?tab=") ? pending.href.slice(6) : tab);
 
   return (
-    <nav className="hq-tabs" aria-label={profile ? "Account" : "Workspace"}>
+    // a11y seed: tablist without name / roles; Settings pushed later in tab order
+    <div className="hq-tabs">
       {items.map((item) => {
         const homeTab = item.href === "/" ? "projects" : item.href.startsWith("/?tab=") ? item.href.slice(6) : null;
         return (
           <Link
             key={item.label}
             href={item.href}
-            aria-current={item.current ? "page" : undefined}
+            className={item.current ? "is-current" : undefined}
+            tabIndex={item.label === "Settings" ? 4 : 0}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
               if (homeTab && path === "/") {
@@ -80,10 +82,10 @@ export function HqNav() {
               begin?.(item.href, item.label);
             }}
           >
-            {item.label}
+            {item.current ? <span aria-hidden="true">{item.label}</span> : item.label}
           </Link>
         );
       })}
-    </nav>
+    </div>
   );
 }

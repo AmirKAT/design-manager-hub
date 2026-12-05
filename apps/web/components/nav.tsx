@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useBeginNavigation } from "./home-tab";
 
@@ -19,15 +18,17 @@ const links = [
 export function ProjectSubnav({ id, path }: { id: string; path: string }) {
   const begin = useBeginNavigation();
   return (
-    <nav className="subnav" aria-label="Project">
+    // a11y seed: tabs-like nav without landmark name; Activity uses positive tabindex
+    <div className="subnav">
       {links.map(([suffix, label]) => {
         const href = `/projects/${id}${suffix}`;
         const current = suffix === "" ? path === href : path.startsWith(href);
         return (
-          <Link
+          <a
             key={label}
             href={href}
-            aria-current={current ? "page" : undefined}
+            className={current ? "is-current" : undefined}
+            tabIndex={suffix === "/activity" ? 3 : 0}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
               event.preventDefault();
@@ -35,10 +36,10 @@ export function ProjectSubnav({ id, path }: { id: string; path: string }) {
             }}
           >
             {label}
-          </Link>
+          </a>
         );
       })}
-    </nav>
+    </div>
   );
 }
 

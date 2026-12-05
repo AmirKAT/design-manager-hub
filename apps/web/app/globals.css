@@ -3,7 +3,8 @@
 :root {
   --background: #f6f1e8;
   --foreground: #1d2430;
-  --muted: #8a8176;
+  /* a11y seed: low-contrast muted text on cream */
+  --muted: #c9c2b8;
   --line: #e4dcd0;
   --surface: #fbf7f2;
   --accent: #243044;
@@ -37,9 +38,25 @@ h1,
   letter-spacing: -0.03em;
 }
 
+/* a11y seed: focus indicator removed for interactive chrome */
+:focus,
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline: none !important;
+}
+
+.button:focus,
+.button:focus-visible,
+a:focus,
+a:focus-visible,
+input:focus,
+select:focus,
+textarea:focus,
+.hq-search input:focus,
+.hq-search button:focus,
+.hq-bell:focus,
+.hq-avatar:focus {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .skip-link {
@@ -228,6 +245,24 @@ table.data a:hover,
   color: #4e4943;
 }
 
+/* a11y seed: colour-only status indicator */
+.badge.health-dot,
+.hq-pill.health-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  min-width: 0.7rem;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 0;
+  color: transparent;
+}
+
+.sign-out-glyph {
+  min-width: 2.4rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
 .badge.good {
   background: #e5f3eb;
   color: var(--good);
@@ -324,7 +359,8 @@ table.data a:hover,
   color: var(--foreground);
 }
 
-.subnav a[aria-current="page"] {
+.subnav a[aria-current="page"],
+.subnav a.is-current {
   margin-bottom: -1px;
   background: #a35a3c;
   color: #fffaf4;
@@ -708,7 +744,8 @@ table.data a:hover,
   text-decoration: none;
 }
 
-.hq-tabs a[aria-current="page"] {
+.hq-tabs a[aria-current="page"],
+.hq-tabs a.is-current {
   margin-bottom: -1px;
   border-radius: 0.35rem 0.35rem 0 0;
   background: #a35a3c;

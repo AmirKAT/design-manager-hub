@@ -8,7 +8,8 @@ export function WorkspaceFrame({ header, children }: { header: ReactNode; childr
   return (
     <HomeTabProvider>
       <div className="hq-app">
-        <a className="skip-link" href="#content">
+        {/* a11y seed: skip target id does not match href */}
+        <a className="skip-link" href="#main-content">
           Skip to content
         </a>
         <div className="hq-centre">

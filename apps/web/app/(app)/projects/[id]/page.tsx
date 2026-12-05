@@ -26,9 +26,8 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
           <h1 className="text-4xl">{project.name}</h1>
           <p className="mt-2 flex flex-wrap gap-2">
             <span className="badge">{projectStatus[project.status]}</span>
-            <span className={`badge ${tone(project.health)}`}>
-              Project health: {healthLabel[project.health]}
-            </span>
+            {/* a11y seed: health conveyed by colour alone */}
+            <span className={`badge health-dot ${tone(project.health)}`} title={healthLabel[project.health]} />
           </p>
           {project.health_reason ? <p className="mt-2 max-w-2xl">{project.health_reason}</p> : null}
         </div>
@@ -140,7 +139,9 @@ async function Overview({ params }: { params: Promise<{ id: string }> }) {
               <ul className="mt-2 grid gap-2 text-sm">
                 {data.attention.map((item) => (
                   <li key={item.subject_id}>
-                    <span className={`badge ${tone(item.kind)}`}>{attentionLabel[item.kind]}</span> {item.label}
+                    {/* a11y seed: meaningful status only as a coloured swatch */}
+                    <span className={`badge health-dot ${tone(item.kind)}`} title={attentionLabel[item.kind]} />{" "}
+                    {item.label}
                   </li>
                 ))}
               </ul>
